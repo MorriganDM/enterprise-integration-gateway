@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" role="img" aria-labelledby="title desc">
+  <title id="title">Multi-agent governance</title>
+  <desc id="desc">The owner directly authorizes executor tasks and retains final Git authority. Executors work in isolated worktrees and hand off evidence. The Coordinator reviews and handles all agent-side Git operations after release.</desc>
+  <style>
+    text { font-family: system-ui, "Segoe UI", sans-serif; fill: #122337; }
+    .title { font-size: 25px; font-weight: 750; }
+    .subtitle { font-size: 14px; fill: #445771; }
+    .label { font-size: 17px; font-weight: 700; }
+    .detail { font-size: 14px; fill: #2e435e; }
+    .caption { font-size: 12px; fill: #445771; }
+    .edge { stroke: #36516d; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+    .owner { fill: #fffbeb; stroke: #b88116; stroke-width: 1.4; }
+    .executor { fill: #edf6ff; stroke: #2e70a8; stroke-width: 1.4; }
+    .coordinator { fill: #eaf9f3; stroke: #258368; stroke-width: 1.4; }
+    .pr { fill: #f3efff; stroke: #7050aa; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#36516d"/>
+    </marker>
+  </defs>
+  <rect width="900" height="400" rx="16" fill="#f8fafc"/>
+  <text x="28" y="38" class="title">Multi-agent governance</text>
+  <text x="28" y="61" class="subtitle">One owner, three executors and one integration Coordinator</text>
+  <rect x="294" y="82" width="312" height="75" rx="12" class="owner"/>
+  <text x="450" y="108" class="label" text-anchor="middle">Project owner</text>
+  <text x="450" y="130" class="detail" text-anchor="middle">Authorizes scope and retains final authority</text>
+  <path class="edge" d="M360 157 V188 H225 V219"/>
+  <text x="252" y="180" class="caption" text-anchor="middle">Direct prompt + explicit authorization</text>
+  <path class="edge" d="M540 157 V188 H675 V219"/>
+  <text x="650" y="180" class="caption" text-anchor="middle">Separate authority for Git actions</text>
+  <rect x="28" y="220" width="392" height="124" rx="12" class="executor"/>
+  <text x="48" y="247" class="label">Legacy · Database · Gateway</text>
+  <text x="48" y="272" class="detail">Work in assigned, isolated worktrees</text>
+  <text x="48" y="294" class="detail">Implement, test and document the assigned scope</text>
+  <text x="48" y="316" class="detail">Report evidence and confirm worktree release</text>
+  <rect x="480" y="220" width="392" height="124" rx="12" class="coordinator"/>
+  <text x="500" y="247" class="label">Coordinator</text>
+  <text x="500" y="272" class="detail">Review the handed-off snapshot independently</text>
+  <text x="500" y="294" class="detail">Stage, commit, push, manage PRs and check CI</text>
+  <text x="500" y="316" class="detail">Merge and synchronize when authorized</text>
+  <path class="edge" d="M420 281 H480"/>
+  <text x="450" y="269" class="caption" text-anchor="middle">Handoff</text>
+  <text x="450" y="376" class="subtitle" text-anchor="middle">Active executor worktrees remain untouched by Coordinator Git operations.</text>
+</svg>

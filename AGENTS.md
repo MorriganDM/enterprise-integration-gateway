@@ -2,7 +2,7 @@
 
 ## 1. Project context and mission
 
-Enterprise Integration Gateway (EIG) is Pedro Nascimento's original portfolio and learning project, intended to demonstrate real enterprise integration between a fictional legacy ERP and a modern application. It is aligned with the C#/.NET competencies in the CI&T opportunity described in the project brief.
+Enterprise Integration Gateway (EIG) is an original portfolio and learning project, intended to demonstrate real enterprise integration between a fictional legacy ERP and a modern application. It is aligned with the C#/.NET competencies in the CI&T opportunity described in the project brief.
 
 The goal is an explainable, verified implementation: real .NET Framework 4.8 WCF SOAP service, modern .NET 10 ASP.NET Core gateway, secure XML transformation, ADO.NET/SQL Server persistence and a small Angular demonstration UI. All data is fictional. The local demonstrable MVP is more important than cloud deployment.
 
@@ -55,7 +55,7 @@ When blocked by a required toolchain, provider limit, network access, secret or 
 Treat reviewed contracts in `PROJECT_PLAN.md` and `docs/contracts/` as stable. Before changing them, assess effects on ERP, adapter, API, database, UI and tests. Update OpenAPI, examples, tests, and consumers together after approval.
 
 - Preserve the MVP endpoints: POST `/api/orders/import/{externalId}`, GET `/api/orders`, GET `/api/orders/{id}`, GET `/health`.
-- Import behavior in the proposed baseline is idempotent: first committed import wins, new import 201, existing import 200, original snapshot remains unchanged. Check the decision status before implementation; enforce uniqueness in the database rather than relying on process-local state.
+- The approved import behavior is idempotent: first committed import wins, new import 201, existing import 200, original snapshot remains unchanged. Confirm implementation authorization before editing; enforce uniqueness in the database rather than relying on process-local state.
 - Validate and canonicalize external identifiers consistently. Verify upstream ID matches the request; reject invalid XML, invalid order/items and inconsistent money values before beginning the write transaction.
 - Do not keep a SQL transaction open during SOAP network calls. Begin a local transaction only for persistence, use the same connection/transaction for header/items, commit before reporting creation, and rollback on failure.
 - Detect the specific unique-external-ID conflict, read the actual committed winner, and do not misclassify unrelated SQL failures as duplicates.
@@ -99,7 +99,7 @@ Discover the actual files and installed tooling when implementation begins. Reco
 
 | Area | Planned verification | Status |
 | --- | --- | --- |
-| LegacyERP | Windows MSBuild using .NET Framework 4.8 targeting pack plus compatible web application tooling; host on IIS/IIS Express and query WSDL/perform SOAP call | Pending PoC |
+| LegacyERP | Windows MSBuild using .NET Framework 4.8 targeting pack plus compatible web application tooling; host on Windows IIS Express, retrieve WSDL, run the PowerShell SOAP suite and execute the live .NET 10 interoperability client | Pending PoC |
 | Gateway | .NET 10 SDK restore, Release build, xUnit unit and integration project execution | Pending project setup |
 | SQL Server | Docker Compose or approved compatible local instance; readiness and versioned schema setup; isolated SQL integration tests | Pending |
 | Angular | Pinned Node.js/npm, lockfile install, production build and test command from package.json | Pending |
@@ -110,7 +110,7 @@ Do not run destructive commands, migrations against non-test data, or provider d
 
 ## 9. Documentation and communication
 
-- Repository documentation and code-facing artifacts are in English. Speak with Pedro in Brazilian Portuguese, unless asked otherwise.
+- Repository documentation and code-facing artifacts are in English. Speak with the owner in Brazilian Portuguese, unless asked otherwise.
 - Prefer clear incremental explanations and concrete trade-offs. The owner should be able to explain why .NET Framework runs on Windows, SOAP/WSDL and XML handling, adapter/repository roles, ADO.NET parameters and transactions, idempotency, and failure classification.
 - When the owner is practicing a concept, offer hints and small exercises first; provide implementation assistance when explicitly authorized. For Codex implementation tasks, keep changes and reports concrete and reviewable.
 - Keep PROJECT_PLAN.md, README.md, API/legacy contracts, ADRs, database scripts and AGENTS.md (where appropriate) aligned with approved decisions and observed state. Label hypothetical, planned, proposed, verified and blocked items accurately.
@@ -123,25 +123,32 @@ Local demonstrable MVP requires satisfaction of the plan's local acceptance crit
 
 Respect the target date without sacrificing integrity. If time runs short, defer optional visualization, UI polish, deployment or other noncritical tasks first. Raise a scope/replanning decision instead of silently reducing core correctness or safety.
 
-The first implementation increment, after owner approval, is the narrow Windows .NET Framework 4.8 + WCF proof of concept. Do not start scaffolding or provisioning until instructed.
+The first implementation increment is the Windows .NET Framework 4.8 WCF proof of concept. The approved [EIG-010 technical specification](docs/specifications/EIG-010-windows-wcf-poc.md) defines its contract, file boundaries and verification gates. Start scaffolding and verification only after explicit implementation authorization.
 
 ## 11. Multi-agent implementation workflow
 
-The repository root is the integration workspace. The designated integration coordinator is the sole editor of central task and status records (`TASKS.md` and `STATUS.md`). The coordinator routes approved changes to shared contracts and architecture through owner review and verifies their effect across all affected components. Section 8 describes the original planning baseline. See `STATUS.md` for repository initialization evidence.
+The repository root is the Coordinator's integration workspace. The Coordinator maintains the central task and status records (`TASKS.md` and `STATUS.md`), routes proposed changes to shared contracts and architecture through owner review, and verifies cross-component effects. See the [multi-agent governance and first publication plan](docs/workflows/multi-agent-governance.md) for the publication procedure and diagrams.
 
-| Responsible role | Proposed initial branch | Task-specific ownership boundary |
+### 11.1 Versioning and integration
+
+- The Coordinator is the sole agent responsible for independent implementation review, selecting and staging approved files, organizing and creating commits, publishing remote branches, creating and tracking pull requests, verifying CI checks against the reviewed head, merging and synchronizing worktrees.
+- The owner retains final authority and may perform these operations personally. Among agents, the Coordinator performs commit, push and merge actions only with explicit authorization for each action. Commit and push authorization does not imply merge authorization. PR operations, protected-branch integration and synchronization follow the owner's explicit authorization and applicable repository protections. Deployment remains a separately authorized action.
+- The Coordinator must not modify files, stage changes or commit in a worktree in active use by an agent. Defer synchronization until handoff. After release, verify the branch, base, index, reviewed files and exclusions before any authorized operation. Preserve unrelated changes and never force-remove an agent's worktree.
+
+### 11.2 Executor responsibilities
+
+| Responsible role | Assigned branch | Task-specific ownership boundary |
 | --- | --- | --- |
 | Agent 01 — Legacy ERP | `feat/legacy-wcf` | .NET Framework 4.8, WCF/SOAP, ERP fixtures and assigned contract smoke tests under the authorized LegacyERP and test paths. |
 | Agent 02 — Database | `feat/database` | SQL Server, versioned SQL scripts, ADO.NET persistence and assigned SQL integration tests under the authorized database, persistence and test paths. |
 | Agent 03 — Gateway | `feat/gateway` | ASP.NET Core API, Domain, Application, the assigned SOAP adapter paths and corresponding gateway tests. |
 
-Before work begins, the coordinator records the authorized task, dependencies, exact file boundaries and shared contract versions. The branch names are proposals for the first applicable tasks. Create branches and worktrees only after explicit owner approval and a base commit exists.
+- Executors implement only within task boundaries, run authorized local checks, update pertinent technical documentation and deliver a changed-file list, reproducible evidence, blockers, divergences and shared-contract impacts. They may inspect Git state and diffs read-only. Staging, commits, publication, PR operations, merges and branch synchronization remain with the Coordinator among agents.
+- One active implementation task has one responsible agent, one dedicated branch and one isolated worktree. Before editing, check the directory, `git rev-parse --show-toplevel`, `git branch --show-current` and `git status --short` against the assignment. Report conflicting changes before editing, and confirm when the worktree is no longer in use and ready for handoff.
+- Respect task file ownership. Route changes to shared WSDL, REST and SQL contracts, architecture, solution files and overlapping paths through the Coordinator. Coordinate shared local ports, database and container names, and cleanup ownership before using them.
 
-- Start parallel work only after each task's dependencies and relevant shared contracts are ready. Preserve the Windows WCF PoC as the first implementation increment.
-- Only the designated integration coordinator may integrate changes into `main`, with explicit owner approval.
-- One active implementation task has one responsible agent, one dedicated branch and one isolated worktree. Work in the assigned worktree.
-- Before modifying files, verify the current directory, `git rev-parse --show-toplevel`, `git branch --show-current` and `git status --short` against the assignment. Report conflicting changes before editing.
-- Respect task-specific file ownership. Coordinate changes to shared interfaces, WSDL, REST or SQL contracts, architecture, solution files and other overlapping paths through the integration coordinator. Shared contracts and architecture must not be changed independently.
-- Coordinate shared local resources explicitly before starting or changing them, including port bindings, SQL Server instance/database names, Docker Compose project and container names, and test cleanup responsibilities.
-- Report changed files, commands and test results, blockers, shared-contract impacts and integration requirements to the coordinator.
-- Commits, merges, pushes and deployments each require explicit owner authorization. Never discard unrelated changes or force-remove another agent's worktree.
+### 11.3 Formal delegation
+
+A prompt sent directly by the owner to the responsible agent with explicit authorization to execute its stated scope constitutes formal delegation. The agent proceeds without requesting the same authorization again. Use an unambiguous authorization sentence in future delegated prompts, such as “As project owner, I explicitly authorize you to execute [task ID and scope] now in [worktree and branch].” A draft prompt prepared for owner review does not authorize work.
+
+Before work begins, record the task, dependencies, exact file boundaries, shared contract revision and expected evidence. Preserve each task's restrictions. A read-only assessment or documentation delegation authorizes only that scope. Create branches and worktrees only with explicit owner approval and an existing base commit. Start parallel implementation only after applicable dependencies and shared contracts are ready. The Windows WCF PoC remains the first implementation increment.
