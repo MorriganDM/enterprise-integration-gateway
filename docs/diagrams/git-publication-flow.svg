@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 425" role="img" aria-labelledby="title desc">
+  <title id="title">Centralized versioning and PR integration</title>
+  <desc id="desc">After a released handoff the Coordinator reviews, then stages and commits identified files. With push and PR authorization the Coordinator opens a PR to protected main, verifies policy and checks, and merges only with separate authorization. Then the Coordinator verifies the SHA and synchronizes released worktrees.</desc>
+  <style>
+    text { font-family: system-ui, "Segoe UI", sans-serif; fill: #122337; }
+    .title { font-size: 25px; font-weight: 750; }
+    .subtitle { font-size: 14px; fill: #445771; }
+    .label { font-size: 17px; font-weight: 700; }
+    .detail { font-size: 14px; fill: #2e435e; }
+    .caption { font-size: 12px; fill: #445771; }
+    .edge { stroke: #36516d; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+    .owner { fill: #fffbeb; stroke: #b88116; stroke-width: 1.4; }
+    .executor { fill: #edf6ff; stroke: #2e70a8; stroke-width: 1.4; }
+    .coordinator { fill: #eaf9f3; stroke: #258368; stroke-width: 1.4; }
+    .pr { fill: #f3efff; stroke: #7050aa; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#36516d"/>
+    </marker>
+  </defs>
+  <rect width="940" height="425" rx="16" fill="#f8fafc"/>
+  <text x="28" y="39" class="title">Centralized versioning and PR integration</text>
+  <text x="28" y="62" class="subtitle">Keep the reviewed snapshot, approvals and PR head aligned</text>
+  <rect x="28" y="95" width="270" height="105" rx="12" class="executor"/>
+  <text x="46" y="122" class="label">1. Released handoff</text>
+  <text x="46" y="147" class="detail">Record base, paths and evidence.</text>
+  <text x="46" y="170" class="detail">Confirm active editing has stopped.</text>
+  <rect x="335" y="95" width="270" height="105" rx="12" class="coordinator"/>
+  <text x="353" y="122" class="label">2. Review and commit</text>
+  <text x="353" y="147" class="detail">Stage only approved files.</text>
+  <text x="353" y="170" class="detail">Commit with explicit authorization.</text>
+  <rect x="642" y="95" width="270" height="105" rx="12" class="pr"/>
+  <text x="660" y="122" class="label">3. Push and open PR</text>
+  <text x="660" y="147" class="detail">Authorize push and PR operations.</text>
+  <text x="660" y="170" class="detail">Target protected main.</text>
+  <path class="edge" d="M298 149 H335"/>
+  <path class="edge" d="M605 149 H642"/>
+  <path class="edge" d="M777 200 V245"/>
+  <rect x="642" y="245" width="270" height="105" rx="12" class="pr"/>
+  <text x="660" y="272" class="label">4. Verify PR head</text>
+  <text x="660" y="297" class="detail">Check review policy and CI.</text>
+  <text x="660" y="320" class="detail">Recheck if the head changes.</text>
+  <rect x="335" y="245" width="270" height="105" rx="12" class="owner"/>
+  <text x="353" y="272" class="label">5. Authorize merge</text>
+  <text x="353" y="297" class="detail">Owner authorizes this merge.</text>
+  <text x="353" y="320" class="detail">Integrate through the protected PR.</text>
+  <rect x="28" y="245" width="270" height="105" rx="12" class="coordinator"/>
+  <text x="46" y="272" class="label">6. Synchronize</text>
+  <text x="46" y="297" class="detail">Verify the resulting main SHA.</text>
+  <text x="46" y="320" class="detail">Update released worktrees safely.</text>
+  <path class="edge" d="M642 298 H605"/>
+  <path class="edge" d="M335 298 H298"/>
+  <text x="470" y="384" class="subtitle" text-anchor="middle">Commit and push authorization leaves merge pending.</text>
+</svg>

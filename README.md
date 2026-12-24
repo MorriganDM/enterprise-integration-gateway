@@ -15,9 +15,10 @@ The gateway will fetch and validate SOAP/XML orders, map them into the domain, p
 
 ## Current status
 
-The repository baseline contains planning and workflow documentation. Application implementation has not started. Solution names, prerequisites, build commands and local port assignments will be recorded once validated. The first implementation increment, subject to authorization and contract review, is the Windows WCF proof of concept. The intended public hosts are GitHub Pages for Angular, Railway for the gateway, Azure App Service Windows for WCF, and Azure SQL Database for persistence. Public hosting depends on technical feasibility, security, verified pricing and explicit owner approval. The local MVP takes precedence.
+The published baseline contains planning and workflow documentation. The Windows WCF proof of concept has been implemented locally and independently exercised. The latest runtime verification passed. Final handoff, acceptance and publication are pending. See the [EIG-010 follow-up review](docs/reviews/EIG-010-follow-up-review.md). See the [EIG-010 independent review](docs/reviews/EIG-010-independent-review.md) and the [approved EIG-002/EIG-003 contracts](docs/specifications/EIG-002-EIG-003-consolidated-proposal.md). Shared contract approval is recorded; implementation and verification are pending. The intended public hosts are GitHub Pages for Angular, Railway for the gateway, Azure App Service Windows for WCF, and Azure SQL Database for persistence. Public hosting depends on technical feasibility, security, verified pricing and explicit owner approval. The local MVP takes precedence.
 
 - [Project plan](PROJECT_PLAN.md) for scope, architectural decisions and acceptance criteria.
 - [Agent instructions](AGENTS.md) for architecture constraints and worktree workflow.
 - [Task backlog](TASKS.md) for acceptance criteria, dependencies and ownership.
 - [Project status](STATUS.md) for decisions, blockers and verification evidence.
+- [Multi-agent governance and first publication plan](docs/workflows/multi-agent-governance.md) for owner delegation, centralized Git operations, handoff and protected-branch PRs.

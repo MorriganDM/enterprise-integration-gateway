@@ -1,9 +1,9 @@
 # Enterprise Integration Gateway (EIG) — Project Plan
 
-**Status:** Planning baseline; implementation not started\
+**Status:** EIG-010 follow-up runtime checks passed; final corrections approved, rerun and acceptance pending\
 **Target MVP date:** 2026-12-28 (Monday)\
 **Last updated:** 2026-12-24\
-**Owner:** Pedro Nascimento\
+**Owner:** Project owner\
 **Audience:** Project owner, ChatGPT, Codex and other development agents
 
 > This document is the source of truth for the project scope, technical decisions and acceptance criteria. Approved changes must be recorded here (or in a linked architecture decision record). The companion `AGENTS.md` governs agent behavior. Nothing described as planned or proposed should be represented as implemented or verified.
@@ -119,7 +119,7 @@ Use dependency injection, Adapter and Repository where they provide testable sea
 | --- | --- |
 | Legacy ERP | C#, .NET Framework 4.8, WCF, IIS/IIS Express, `.svc`, `Web.config`, SOAP, XML, WSDL |
 | Gateway | C#, .NET 10, ASP.NET Core Web API, async I/O, dependency injection, OpenAPI/Swagger, structured logging |
-| SOAP integration | Typed DTOs, secure XML processing, SOAP adapter; choose and document client strategy after contract PoC |
+| SOAP integration | Typed DTOs and the approved bounded HttpClient/XML adapter; implement after verifying the final WCF wire contract |
 | Persistence | Microsoft SQL Server, Microsoft.Data.SqlClient, ADO.NET, versioned SQL scripts |
 | Tests | xUnit for modern gateway, real SQL Server integration tests, WCF contract smoke tests |
 | UI | Angular, TypeScript, CSS/SCSS, responsive layout |
@@ -162,32 +162,30 @@ EnterpriseIntegrationGateway/
 
 A separate modern solution and Windows legacy solution may be preferable to forcing incompatible build tools into one solution. Decide actual solution names and build commands when initializing the repository; record them in README and AGENTS. Database scripts are ordered and versioned; schema changes become new scripts rather than silently editing already-applied scripts.
 
-## 6. Contracts — proposed baseline for owner approval
+## 6. Contracts and decision status
 
-The following concrete choices resolve initial ambiguities and should be accepted or revised before implementation. Once approved, keep contract tests and docs synchronized. Examples use synthetic data only.
+Section 6.1 records the approved EIG-010 SOAP contract. Sections 6.2–6.4 summarize the approved Gateway, REST and persistence decisions. Keep approved contracts, examples and tests synchronized. Examples use synthetic data only.
 
 ### 6.1 SOAP contract
 
-- Service: `LegacyOrderService`; operation: `GetOrderByExternalId`.
-- Transport: SOAP 1.1 using WCF `basicHttpBinding` with HTTP for local development and compatible HTTPS transport for public hosting.
-- Proposed stable namespace: `urn:eig:legacy:orders:v1`.
-- Contract: an external order identifier is required; a successful response contains exactly one order and one or more items. WCF publishes a WSDL in the PoC, and a reviewed copy is committed to `docs/contracts/`.
-- Order fields: ExternalId, CustomerName, OrderDate, TotalAmount, Items. Item fields: ProductCode, Quantity, UnitPrice.
-- Missing order: use a documented typed SOAP fault (e.g., `OrderNotFound`), distinct from transport and unexpected faults; record generated namespace/action/fault detail once discovered. No random fault injection on the public endpoint.
-- Deterministic fixture IDs: proposed `SO-1001`, `SO-1002`, `SO-1003`; an unknown ID is a reproducible not-found case. Test doubles may produce malformed XML, timeout and unavailability.
-- Verify target framework, IIS activation, appropriate binding, WSDL accessibility, XML namespaces and a real SOAP exchange on Windows before implementing the full adapter.
-- Decide between a supported WCF client/proxy and a narrowly scoped HTTP+XML client. Either must demonstrate explicit typed XML processing or a clear serialization/deserialization exercise, correct SOAP actions/fault handling, cancellation, bounded responses and secure parsing. Do not manually concatenate unescaped XML or parse tags with regex. Never change the ERP technology merely to simplify the client.
+The owner approved the local EIG-010 wire contract in the [EIG-010 technical specification](docs/specifications/EIG-010-windows-wcf-poc.md). It defines the service and operation, request and response shapes, SOAP actions, typed fault, fixture values, limits, file boundaries and acceptance evidence.
+
+- Use genuine WCF on .NET Framework 4.8 and Windows IIS Express as the primary host. Use loopback-only HTTP on port 5081 when available, SOAP 1.1 and `basicHttpBinding`.
+- Publish WSDL for `LegacyOrderService.GetOrderByExternalId` in `urn:eig:legacy:orders:v1`. Review the observed WSDL and imported schemas before publishing them under `docs/contracts/legacy-orders/v1/`.
+- Run both the PowerShell SOAP smoke suite and an independent minimal `net10.0` client against the live Windows service. Both must demonstrate success and the typed `OrderNotFound` fault.
+- Restore the original acyclic native WSDL layout. Publish the native WSDL/XSD with normative documentation of required fields, nullability and item cardinality after verifying the restored graph.
+- Review the [EIG-010 independent review](docs/reviews/EIG-010-independent-review.md) and confirm the final wire contract before implementing the approved bounded HttpClient/XML adapter. The BCL client demonstrated interoperability with the prior WCF snapshot; the production adapter and its tests remain pending.
 
 ### 6.2 Validation and mapping
 
-Proposed business rules:
+The approved EIG-010 rules are canonical ASCII external identifiers of 1–50 characters after trim and invariant uppercasing, UTC order timestamps, fixed BRL, amounts compatible with `DECIMAL(19,4)` and a maximum of 100 order items. The following rules summarize the approved Gateway and persistence mapping.
 
 - External ID is trimmed, normalized to uppercase invariant, validated against a documented restricted identifier format (ASCII letters, digits and hyphens; 1–50 characters). Enforce identical normalization in fixtures, gateway and unique storage behavior.
 - Response external ID must match the requested canonical ID.
 - Customer name is nonempty and at most 200 characters; product code is nonempty and at most 50 characters; reject invalid dates and missing values.
-- Quantity is a positive integer; UnitPrice is nonnegative; total must equal the sum of quantities multiplied by prices using `decimal`, within the chosen SQL precision. Proposed demo amounts are expressed in one fixed fictional currency convention (document it as BRL if approved); no exchange rates.
-- Proposed limit: 100 line items per order; maximum monetary scale of four decimal places, rejection rather than silent truncation of excess precision, overflow or inconsistent totals. Validate all fields before obtaining a write transaction.
-- OrderDate and ImportedAt use documented UTC semantics and ISO 8601 API timestamps. Legacy date formats and timezone handling must be explicitly tested.
+- Quantity is a positive integer; UnitPrice is nonnegative; total must equal the sum of quantities multiplied by prices using `decimal`, within the chosen SQL precision. Use fixed BRL under the approved PoC convention.
+- Apply the PoC limits of 100 line items and four decimal places. Reject excess precision, overflow and inconsistent totals. Validate all fields before obtaining a write transaction.
+- Use UTC DateTimeOffset and SQL DATETIME2(3). Reject nonzero sub-millisecond source precision. SQL generates ImportedAt in UTC. Serialize dates with Z in ISO 8601 and test their round-trip.
 - Treat invalid or inconsistent upstream data as an integration failure; never persist a partially validated order.
 
 ### 6.3 REST API v1
@@ -197,9 +195,11 @@ Initial public route prefix remains `/api/orders`; do not add a versioned route 
 | Method and path | Success | Contract |
 | --- | --- | --- |
 | POST `/api/orders/import/{externalId}` | 201 Created on a new import; 200 OK if already imported | Returns full persisted order with items. Set `Location: /api/orders/{id}` on creation. |
-| GET `/api/orders` | 200 OK | Return a bounded, deterministically ordered list of imported order summaries; proposed `page=1&pageSize=20`, maximum 100; include pagination metadata. |
+| GET `/api/orders` | 200 OK | Return a bounded, deterministically ordered list of imported order summaries; default `page=1&pageSize=20`, maximum 100; include pagination metadata. |
 | GET `/api/orders/{id}` | 200 OK | Return a persisted order and its items. |
 | GET `/health` | 200 OK while API process is responsive | Lightweight liveness only, no SOAP/SQL call or assertion that dependencies are available. |
+
+The [approved EIG-002/EIG-003 contracts](docs/specifications/EIG-002-EIG-003-consolidated-proposal.md) define the detailed behavior, interfaces and ownership. Approval does not authorize implementation or establish verification.
 
 Example import/detail representation:
 
@@ -212,21 +212,17 @@ Example import/detail representation:
   "totalAmount": 125.50,
   "importedAt": "2026-12-24T12:00:00Z",
   "items": [
-    {
-      "id": 1,
-      "productCode": "PROD-01",
-      "quantity": 2,
-      "unitPrice": 62.75
-    }
+    { "id": 1, "productCode": "PROD-01", "quantity": 2, "unitPrice": 30.25 },
+    { "id": 2, "productCode": "PROD-02", "quantity": 1, "unitPrice": 65.00 }
   ]
 }
 ```
 
-The list returns `items` (summary records excluding line items), `page`, `pageSize` and `totalCount` unless a simpler bounded alternative is agreed. Use stable ordering (ImportedAt DESC, Id DESC). Keep ordering, page-size limits and pagination semantics explicit.
+The list returns `items` (summary records excluding line items), `page`, `pageSize` and `totalCount` with 64-bit offset/count and stable ordering by ImportedAt DESC, Id DESC. The count and rows are consistent within one response. A valid page beyond the end returns an empty list.
 
-Proposed error contract: ASP.NET Core Problem Details (`application/problem+json`) with stable machine-readable `code`, `status`, `title`, safe detail and correlation identifier. Do not return exception stack traces, SQL errors, ERP URLs or credentials.
+Approved error contract: ASP.NET Core Problem Details (`application/problem+json`) with stable machine-readable `code`, `status`, `title`, safe detail and correlation identifier. Do not return exception stack traces, SQL errors, ERP URLs or credentials.
 
-| Situation | Status | Proposed code |
+| Situation | Status | Code |
 | --- | --- | --- |
 | Invalid external ID, internal ID or pagination | 400 | `invalid_request` |
 | Unknown legacy order | 404 | `legacy_order_not_found` |
@@ -234,15 +230,16 @@ Proposed error contract: ASP.NET Core Problem Details (`application/problem+json
 | Malformed XML, inconsistent upstream order, unexpected SOAP fault | 502 | `legacy_response_invalid` or `legacy_fault` |
 | ERP temporarily unreachable | 503 | `legacy_unavailable` |
 | ERP deadline exceeded | 504 | `legacy_timeout` |
-| Database temporarily inaccessible | 503 | `database_unavailable` |
-| Request rate exceeded | 429 | `rate_limit_exceeded` |
+| Database temporarily inaccessible or SQL deadline exhausted | 503 | `database_unavailable` |
+| Commit outcome unresolved after bounded reconciliation | 503 | `database_commit_uncertain` |
+| Request rate exceeded when separately approved and enabled | 429 | `rate_limit_exceeded` |
 | Unexpected internal failure | 500 | `internal_error` |
 
 An already-imported external ID is not an error. Use 200 versus 201 to distinguish outcomes. A response body may be standardized further before implementation; update OpenAPI and UI together if changed.
 
 ### 6.4 Idempotency, concurrency and consistency
 
-Proposed import behavior: **first valid committed import wins**. Repeated import returns the original persisted snapshot, without updating it or requiring ERP availability. Refreshing an order is outside scope.
+Approved import behavior: **first valid committed import wins**. Repeated import returns the original persisted snapshot, without updating it or requiring ERP availability. Refreshing an order is outside scope.
 
 1. Canonicalize and validate external ID.
 2. Check for an existing persisted order. If found, return it as 200 OK.
@@ -257,18 +254,18 @@ No distributed transaction is needed: the ERP operation is read-only, and all da
 
 ## 7. Relational data model
 
-### 7.1 Proposed schema
+### 7.1 Approved schema
 
 **Orders**
 
 | Column | SQL type | Constraints |
 | --- | --- | --- |
 | Id | BIGINT IDENTITY | Primary key |
-| ExternalId | NVARCHAR(50) | NOT NULL, UNIQUE |
+| ExternalId | NVARCHAR(50) | NOT NULL, named uniqueness, binary collation |
 | CustomerName | NVARCHAR(200) | NOT NULL |
 | OrderDate | DATETIME2(3) | NOT NULL; UTC |
 | TotalAmount | DECIMAL(19,4) | NOT NULL, CHECK >= 0 |
-| ImportedAt | DATETIME2(3) | NOT NULL; UTC consistently set on persistence |
+| ImportedAt | DATETIME2(3) | NOT NULL; generated by SQL Server in UTC |
 
 **OrderItems**
 
@@ -276,11 +273,12 @@ No distributed transaction is needed: the ERP operation is read-only, and all da
 | --- | --- | --- |
 | Id | BIGINT IDENTITY | Primary key |
 | OrderId | BIGINT | NOT NULL, FK to Orders(Id) |
+| LineNumber | TINYINT | NOT NULL, 1–100, unique with OrderId |
 | ProductCode | NVARCHAR(50) | NOT NULL |
 | Quantity | INT | NOT NULL, CHECK > 0 |
 | UnitPrice | DECIMAL(19,4) | NOT NULL, CHECK >= 0 |
 
-Relationship: Orders 1:N OrderItems. An imported order must have at least one item; enforce this in the use case and atomic persistence, not by falsely claiming a simple FK enforces the minimum. Use a unique index/constraint on Orders.ExternalId; apply consistent collation/normalization. Create a nonclustered index on OrderItems.OrderId and a justified index for list ordering (ImportedAt, Id). Validate indexes against actual queries; inspect execution plans before optimizing.
+Relationship: Orders 1:N OrderItems. An imported order must have at least one item; enforce this in the use case and atomic persistence, not by falsely claiming a simple FK enforces the minimum. Use a unique index/constraint on Orders.ExternalId; apply consistent collation/normalization. Use the unique (OrderId, LineNumber) index for ordered item retrieval and an index for list ordering (ImportedAt DESC, Id DESC). Validate indexes against actual queries; inspect execution plans before optimizing.
 
 Do not assume a particular product-code uniqueness rule without a business requirement; duplicate codes on separate source lines are acceptable if valid. No delete operations in MVP; use default restrictive foreign-key deletion behavior.
 
@@ -300,7 +298,7 @@ Do not assume a particular product-code uniqueness rule without a business requi
 | --- | --- |
 | LegacyERP | Windows host, IIS or IIS Express; .NET Framework 4.8 Developer Pack and compatible Visual Studio/MSBuild tooling |
 | Gateway | Local .NET 10 SDK or Linux container |
-| SQL Server | Supported SQL Server container via Docker Compose, local dev database |
+| SQL Server | SQL Server 2022 Developer via Docker Compose is the owner-approved local preference. Host readiness, licensing and provisioning remain gated. |
 | Web | Angular dev server, pinned supported Node.js/npm versions |
 | Compose | SQL Server, gateway if useful, optional local supporting services only |
 
@@ -334,9 +332,9 @@ Build UI after the backend path is operational. Proposed screens: a single respo
 - Use parameterized SQL and a least-privilege runtime DB identity; separate schema provisioning rights from runtime access where practical.
 - Do not expose local SQL Server to the public internet. Azure SQL access must be constrained to the feasible network/security model; require encrypted connections, certificate validation and narrow firewall rules. Validate Railway outbound addressing constraints before opening access. Do not enable broadly unrestricted access as an expedient workaround.
 - Use HTTPS in public environments and normal certificate validation. Never disable TLS validation to make a deployment pass.
-- Protect gateway-to-ERP calls independently of browser/API use. Choose a TLS-protected, server-to-server secret or an equivalent supported authentication/access control strategy in the PoC. Keep the secret server-side only.
+- Protect gateway-to-ERP calls independently of browser/API use. Choose and verify a TLS-protected server-to-server secret or equivalent access control during public hosting validation. Keep the secret server-side only.
 - Restrict CORS to approved UI origins, but do not treat CORS as authentication. Log safe identifiers and correlation metadata instead of full upstream XML, tokens or infrastructure connection details.
-- Define explicit connection/operation deadlines, cancellation propagation and maximum payload size; test abuse cases. Starting values (proposed): 10-second ERP deadline, 256 KiB XML cap, 50-character external identifier, 100 items; adjust based on measurements and cold-start tests.
+- Define explicit connection/operation deadlines, cancellation propagation and maximum payload size; test abuse cases. EIG-010 has approved caps of 16 KiB per SOAP request and 256 KiB per consumer response, explicit XML quotas, a 50-character external identifier limit and a 100-item limit. The approved starting SOAP deadline is 10 seconds. See the shared contracts for SQL and reconciliation budgets.
 
 ### 10.2 Public anonymous MVP
 
@@ -412,7 +410,7 @@ Capture commands, exit codes and relevant output. Report failures, skipped tests
 
 | ID | Observable acceptance evidence |
 | --- | --- |
-| AC-01 | Actual .NET Framework 4.8 WCF service runs on Windows and responds to an observed SOAP request according to the WSDL. |
+| AC-01 | Actual .NET Framework 4.8 WCF service runs on Windows and publishes WSDL. PowerShell and a real .NET 10 client each observe a successful SOAP exchange and the typed order-not-found fault from that endpoint. |
 | AC-02 | Gateway imports a valid fixture and returns 201 JSON with all persisted items and a valid Location header. |
 | AC-03 | Repeating an import returns 200 and the same persisted order ID/snapshot without duplicates or requiring ERP availability. |
 | AC-04 | Concurrent identical imports produce one unique order and complete items; losing imports resolve to the existing snapshot. |
@@ -463,7 +461,7 @@ The WCF PoC precedes full gateway implementation because toolchain/hosting compa
 | Windows WCF build/hosting or F1 compatibility failure | Legacy endpoint cannot be publicly hosted as planned | Test local Windows PoC first; separately validate F1; conditional local tunnel or local demo |
 | Azure SQL free tier eligibility, pause or networking | Cloud import unavailable or unsafe connectivity | Verify in account; select stop-at-free-limit; use encrypted restrictive access; local SQL fallback |
 | Railway idle/wake and quotas | Slow first request, cost or temporary downtime | Verify plan; avoid polling/open idle connections; bounded deadlines and honest UI states |
-| SOAP namespaces/fault/client mismatch | Valid contract fails or malformed messages accepted | Freeze actual WSDL, choose client strategy by PoC, add contract/unsafe XML tests |
+| SOAP namespaces/fault/client mismatch | Valid contract fails or malformed messages accepted | Freeze actual WSDL, verify the approved adapter against it and add contract/unsafe XML tests |
 | Concurrent imports and uncertain commit | Duplicate/partial rows | Unique external key, transaction, precise duplicate handling, replay-safe return and real concurrency test |
 | SQL Server platform/memory constraints | Local or CI tests cannot run | Verify supported container/hardware or an approved Windows SQL instance; don't substitute SQLite for SQL behavior |
 | Public demo abuse | Excessive usage/data or budget exhaustion | Fixed fixture IDs, limits, backend-to-backend protection, narrow networking, stop at limits; hold deploy if not safe |
@@ -484,7 +482,7 @@ The local MVP is done only when the owner has reviewable evidence that AC-01 thr
 
 Cloud readiness is a separate milestone; AC-14 and authorized deployment are required to describe a public demo as deployed. A repository with green tests alone does not establish that cloud services or the full end-to-end path are available.
 
-Every completed increment includes: accepted specification, focused implementation, tests appropriate to the task, observed verification output, documented limitations, and necessary documentation updates. Do not perform commit/push/merge/deploy actions without owner authorization.
+Every completed increment includes an accepted specification, focused implementation, appropriate tests, observed verification output, documented limitations and necessary documentation updates. The Coordinator independently reviews the handoff and owns agent-side Git operations under [AGENTS.md](AGENTS.md). Commits, pushes, merges and deployments require explicit owner authorization for each action.
 
 ## 19. Initial architecture decision register
 
@@ -494,9 +492,9 @@ Every completed increment includes: accepted specification, focused implementati
 | ADR-002 | Modern .NET 10 ASP.NET Core gateway, layered code in one deployable service | Approved direction | Practice modern API architecture without distributed complexity |
 | ADR-003 | ADO.NET / SQL Server; no EF Core | Approved direction | Exercise explicit commands, parameters, transactions, schema and optimization |
 | ADR-004 | One monorepo; separate solutions if necessary | Approved direction | Shared documentation and CI, independent build toolchains |
-| ADR-005 | First committed import wins; 201 created/200 existing | Proposed baseline | Straightforward idempotency and concurrency semantics |
-| ADR-006 | WCF basicHttpBinding SOAP 1.1, actual WSDL; client strategy selected by PoC | Proposed contract | Compatibility and explicit XML learning, without premature transport decisions |
-| ADR-007 | Normalized Orders/OrderItems; DB uniqueness and transactional write | Approved direction; details proposed | Enforce data integrity beyond process-level checks |
+| ADR-005 | First committed import wins; 201 created/200 existing | Approved contract | Straightforward idempotency and concurrency semantics |
+| ADR-006 | SOAP 1.1 over WCF `basicHttpBinding`, with the versioned EIG-010 wire contract and live .NET 10 interoperability test | Approved for EIG-010 | Confirm the final wire contract before implementing the approved bounded HTTP/XML adapter |
+| ADR-007 | Normalized Orders/OrderItems; DB uniqueness and transactional write | Approved contract | Enforce data integrity beyond process-level checks |
 | ADR-008 | Angular UI after backend; minimal functionality and accessible polish | Approved direction | Focus deadline and portfolio value on working integration |
 | ADR-009 | Public cloud topology with F1, Azure SQL free tier, Railway Serverless and static frontend | Conditional | Preserve real Framework 4.8 with minimal cost; provider PoC and approval required |
 | ADR-010 | Local demo is the critical milestone; cloud optional | Approved direction | Avoid deadline dependency on free tier or provider compatibility |
@@ -507,11 +505,11 @@ Record accepted changes in this table or a numbered ADR under `docs/adr/`; keep 
 
 ## 20. Working method and immediate next steps
 
-1. Owner reviews the proposed contract decisions, especially import idempotency, money/date semantics, pagination, status mappings, and SOAP client strategy.
-2. Turn the first implementation increment into a narrow specification with acceptance criteria: **prove the real .NET Framework 4.8 WCF service on Windows**, including WSDL and one synthetic order round-trip.
-3. Owner explicitly authorizes implementation and provides the repository/workspace location.
-4. Codex inspects the actual repository, current tooling and any existing changes, then proposes or executes only the authorized increment.
-5. Test, review and update documentation before proceeding. Discuss backend concepts with the owner; keep important choices explainable.
+1. The owner approved the EIG-010 SOAP contract. Gateway and persistence contracts are approved. Their implementation and verification remain pending.
+2. Use the [EIG-010 technical specification](docs/specifications/EIG-010-windows-wcf-poc.md) for the exact scope and acceptance criteria, including the live .NET 10 interoperability test.
+3. The owner formally delegates by sending the responsible agent a scoped prompt with explicit authorization. An assessment or documentation assignment leaves implementation pending.
+4. Executors perform the authorized work, test it locally and hand off the reviewed file scope and evidence. The Coordinator independently reviews the result and handles all agent-side staging, commits, publication, PR and CI operations, merges and synchronization. The owner retains final authority and may perform those operations personally.
+5. Use the [multi-agent governance and first publication plan](docs/workflows/multi-agent-governance.md) for the proposed PR sequence, active-worktree boundaries and owner decision on sole-maintainer PR approvals. Use the [first publication checklist](docs/workflows/first-publication-checklist.md) for selected files, commit units and authorization gates. Discuss backend decisions with the owner before proceeding to the next increment.
 6. Continue the remaining increments in the schedule, with cloud validation gated by compatibility, security, spending limits and explicit authorization.
 
-Use English for repository documentation, identifiers and technical artifacts; discuss decisions, guidance and progress with Pedro in Brazilian Portuguese unless he requests otherwise.
+Use English for repository documentation, identifiers and technical artifacts; discuss decisions, guidance and progress with the owner in Brazilian Portuguese unless he requests otherwise.
