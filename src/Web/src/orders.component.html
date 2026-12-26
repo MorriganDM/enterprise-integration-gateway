@@ -1,0 +1,110 @@
+<header class="masthead">
+  <div class="shell"><span class="brand-symbol" aria-hidden="true">↳</span> Enterprise Integration Gateway</div>
+</header>
+<main class="shell">
+  <h1>Orders workspace</h1>
+  <section class="panel import-panel" aria-labelledby="import-heading">
+    <div>
+      <h2 id="import-heading">Import an order</h2>
+      <p class="muted">Choose a demo order or enter an external ID.</p>
+    </div>
+    <div>
+      <form (submit)="submit($event)">
+        <label for="external-id">External order ID</label>
+        <div class="form-row">
+          <input id="external-id" name="externalId" [value]="externalId()" (input)="externalId.set($any($event.target).value)" [disabled]="pendingImport()" placeholder="SO-1001" spellcheck="false" autocomplete="off">
+          <button class="primary" type="submit" [disabled]="pendingImport()">{{ pendingImport() ? 'Importing…' : 'Import order' }}</button>
+        </div>
+      </form>
+      <div class="suggestions" role="group" aria-label="Demo order IDs">
+        @for (id of examples; track id) {
+          <button type="button" class="chip" (click)="externalId.set(id)" [disabled]="pendingImport()">{{ id }}</button>
+        }
+      </div>
+      <div role="status" class="status">
+        @if (pendingImport()) { <p>Importing {{ lastImport() }}…</p> }
+        @if (importResult(); as result) {
+          <p class="success">{{ result.id }} {{ result.created ? 'imported successfully.' : 'already imported. Showing the stored order.' }}</p>
+        }
+      </div>
+      @if (importFailure(); as problem) {
+        <div class="failure" role="alert">
+          <p>{{ problem.message }}</p>
+          @if (problem.code) { <code>{{ problem.code }}</code> }
+          @if (problem.correlationId) { <p>Correlation ID <code>{{ problem.correlationId }}</code></p> }
+          @if (lastImport()) { <button type="button" (click)="importOrder(lastImport())">Retry import</button> }
+        </div>
+      }
+    </div>
+  </section>
+  <div class="orders-grid">
+    <section class="panel orders-panel" aria-labelledby="orders-heading">
+      <div class="panel-heading">
+        <h2 id="orders-heading">Imported orders</h2>
+        @if (page(); as currentPage) { <span class="muted">{{ currentPage.totalCount }} total</span> }
+      </div>
+      <div role="status">
+        @if (loadingList()) { <p>Loading orders…</p> }
+        @else if (listFailure(); as problem) {
+          <div class="failure">
+            <p>{{ problem.message }}</p>
+            @if (problem.code) { <code>{{ problem.code }}</code> }
+            @if (problem.correlationId) { <p>Correlation ID <code>{{ problem.correlationId }}</code></p> }
+            <button type="button" (click)="loadPage(listPage())">Retry orders</button>
+          </div>
+        } @else if (page(); as currentPage) {
+          @if (!currentPage.items.length) {
+            <p class="empty">{{ currentPage.totalCount ? 'There are no orders on this page.' : 'No orders have been imported yet.' }}</p>
+          } @else {
+            <ul class="order-list">
+              @for (order of currentPage.items; track order.id) {
+                <li>
+                  <button type="button" [class.selected]="selectedId() === order.id" [attr.aria-pressed]="selectedId() === order.id" (click)="showOrder(order.id)">
+                    <span><strong>{{ order.externalId }}</strong><small>{{ order.customerName }}</small></span>
+                    <span class="order-amount">{{ order.totalAmount | brl }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+          <nav aria-label="Order pages" class="pagination">
+            <button type="button" (click)="loadPage(currentPage.page - 1)" [disabled]="currentPage.page <= 1">Previous</button>
+            <span>Page {{ currentPage.page }}</span>
+            <button type="button" (click)="loadPage(currentPage.page + 1)" [disabled]="currentPage.page * currentPage.pageSize >= currentPage.totalCount">Next</button>
+          </nav>
+        }
+      </div>
+    </section>
+    <section class="panel detail-panel" aria-labelledby="detail-heading">
+      <div class="panel-heading"><h2 id="detail-heading">Order detail</h2></div>
+      @if (loadingDetail()) { <p role="status">Loading order detail…</p> }
+      @else if (detailFailure(); as problem) {
+        <div class="failure" role="alert">
+          <p>{{ problem.message }}</p>
+          @if (problem.code) { <code>{{ problem.code }}</code> }
+          @if (problem.correlationId) { <p>Correlation ID <code>{{ problem.correlationId }}</code></p> }
+          <button type="button" (click)="showOrder(selectedId())">Retry detail</button>
+        </div>
+      }
+      @else if (selectedOrder(); as order) {
+        <div class="detail-lead">
+          <div><h3>{{ order.externalId }}</h3><p class="muted">{{ order.customerName }}</p></div>
+          <div class="total"><span class="muted">Total (BRL)</span><strong>{{ order.totalAmount | brl }}</strong></div>
+        </div>
+        <dl class="dates">
+          <div><dt>Order date (UTC)</dt><dd>{{ order.orderDate | date:'yyyy-MM-dd HH:mm:ss':'UTC' }}</dd></div>
+          <div><dt>Imported (UTC)</dt><dd>{{ order.importedAt | date:'yyyy-MM-dd HH:mm:ss':'UTC' }}</dd></div>
+        </dl>
+        <table>
+          <caption>Order items</caption>
+          <thead><tr><th scope="col">Product</th><th scope="col">Quantity</th><th scope="col">Unit price (BRL)</th></tr></thead>
+          <tbody>
+            @for (item of order.items; track item.id) {
+              <tr><th scope="row">{{ item.productCode }}</th><td>{{ item.quantity }}</td><td>{{ item.unitPrice | brl }}</td></tr>
+            }
+          </tbody>
+        </table>
+      } @else { <p class="empty">Select an imported order to view its items.</p> }
+    </section>
+  </div>
+</main>
