@@ -1,0 +1,270 @@
+openapi: 3.1.0
+info:
+  title: Enterprise Integration Gateway
+  version: 1.0.0
+  description: Local REST contract for importing and reading fictional legacy ERP orders.
+paths:
+  /api/orders/import/{externalId}:
+    post:
+      operationId: ImportOrder
+      description: The first valid committed import wins. A repeat returns the original persisted snapshot. No request body is required.
+      parameters:
+        - name: externalId
+          in: path
+          required: true
+          description: Trim and uppercase invariantly. The canonical value contains 1–50 ASCII letters, digits or hyphens.
+          schema:
+            type: string
+          example: SO-1001
+      responses:
+        '201':
+          description: New order committed and read back successfully.
+          headers:
+            Location:
+              description: Relative URI of the persisted order detail.
+              schema:
+                type: string
+              example: /api/orders/1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+        '200':
+          description: Existing, concurrent winning or reconciled committed snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          description: The ERP returned the typed missing-order fault (`legacy_order_not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '502':
+          description: Invalid or unexpected ERP response (`legacy_response_invalid`) or unexpected SOAP fault (`legacy_fault`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: ERP or database unavailable, or the commit outcome is unresolved (`legacy_unavailable`, `database_unavailable`, or `database_commit_uncertain`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '504':
+          description: ERP deadline exceeded (`legacy_timeout`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/orders:
+    get:
+      operationId: ListOrders
+      description: Return newest-first summaries ordered by importedAt and id, both descending. Count and rows are consistent per response. A page beyond the end contains an empty items array.
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 1
+        - in: query
+          name: pageSize
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: A page of persisted order summaries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '503':
+          $ref: '#/components/responses/DatabaseUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/orders/{id}:
+    get:
+      operationId: GetOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ASCII digits representing a positive Int64. Invalid or overflowing values return 400.
+          schema:
+            type: string
+            pattern: '^[0-9]+$'
+          example: '1'
+      responses:
+        '200':
+          description: Persisted order and lines.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          description: No persisted order for this ID (`order_not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          $ref: '#/components/responses/DatabaseUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /health:
+    get:
+      operationId: Health
+      responses:
+        '200':
+          description: Process liveness. No ERP or database connection is attempted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    const: ok
+components:
+  responses:
+    InvalidRequest:
+      description: Invalid request value or pagination (`invalid_request`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    DatabaseUnavailable:
+      description: Database unavailable or SQL deadline exceeded (`database_unavailable`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: Unexpected internal failure (`internal_error`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Money:
+      type: number
+      description: BRL amount exactly representable in DECIMAL(19,4).
+      minimum: 0
+      maximum: 999999999999999.9999
+      multipleOf: 0.0001
+    UtcTimestamp:
+      type: string
+      format: date-time
+      description: UTC ISO 8601 timestamp with millisecond precision.
+      pattern: 'Z$'
+    OrderSummary:
+      type: object
+      required: [id, externalId, customerName, orderDate, totalAmount, importedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        externalId:
+          type: string
+          pattern: '^[A-Z0-9-]{1,50}$'
+        customerName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        orderDate:
+          $ref: '#/components/schemas/UtcTimestamp'
+        totalAmount:
+          $ref: '#/components/schemas/Money'
+        importedAt:
+          $ref: '#/components/schemas/UtcTimestamp'
+    OrderItem:
+      type: object
+      required: [id, productCode, quantity, unitPrice]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        productCode:
+          type: string
+          minLength: 1
+          maxLength: 50
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        unitPrice:
+          $ref: '#/components/schemas/Money'
+    OrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/OrderSummary'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              description: Items appear in ascending persisted LineNumber, which is assigned in the source SOAP item order.
+              minItems: 1
+              maxItems: 100
+              items:
+                $ref: '#/components/schemas/OrderItem'
+    OrderPage:
+      type: object
+      required: [items, page, pageSize, totalCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+        page:
+          type: integer
+          format: int32
+          minimum: 1
+        pageSize:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+        totalCount:
+          type: integer
+          format: int64
+          minimum: 0
+    Problem:
+      type: object
+      required: [title, status, code, correlationId]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          type: string
+          description: Stable machine-readable failure code.
+        correlationId:
+          type: string
+          description: Identifier for the matching diagnostic context.

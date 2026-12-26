@@ -15,7 +15,13 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../../src/Gateway.Api/Gateway.Api.csproj" />
     <ProjectReference Include="../../../src/Gateway.Application/Gateway.Application.csproj" />
     <ProjectReference Include="../../../src/Gateway.Domain/Gateway.Domain.csproj" />
+    <ProjectReference Include="../../../src/Gateway.Infrastructure/Gateway.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../../docs/contracts/legacy-orders/v1/success-so-1001.xml" Link="Fixtures/success-so-1001.xml" />
+    <EmbeddedResource Include="../../../docs/contracts/legacy-orders/v1/fault-so-9999.xml" Link="Fixtures/fault-so-9999.xml" />
   </ItemGroup>
 </Project>
