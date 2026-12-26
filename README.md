@@ -1,24 +1,23 @@
 # Enterprise Integration Gateway
 
-Enterprise Integration Gateway (EIG) is a portfolio project for demonstrating interoperability between a fictional legacy ERP and a modern integration API. It uses synthetic sales orders to exercise SOAP/XML, validation, transactional SQL persistence, idempotent imports, and REST/JSON. A reproducible local demo is the primary milestone.
+A local demonstration of integration between a Windows legacy ERP and a modern web application. The demo imports fictional sales orders from a real .NET Framework 4.8 WCF service, validates them in an ASP.NET Core .NET 10 gateway, stores orders and lines transactionally in SQL Server 2022, and reads the persisted records from Angular.
 
-## Planned architecture
+```text
+Angular  →  Gateway REST  →  Windows WCF SOAP
+                  |
+                  └────────→ SQL Server / ADO.NET
+```
 
-| Component | Role |
-| --- | --- |
-| Legacy ERP | .NET Framework 4.8 WCF service on Windows IIS or IIS Express, exposing a SOAP order operation and WSDL. |
-| Gateway | One ASP.NET Core API on .NET 10, with API, Application, Domain and Infrastructure responsibilities. |
-| Persistence | SQL Server via Microsoft.Data.SqlClient and direct ADO.NET, with parameterized commands and atomic order/item writes. |
-| Demo UI | Angular and TypeScript with client-side rendering, consuming the gateway REST API. Browser-side animations and interactions are in scope; SSR is outside the MVP requirements. |
+## Run the demo
 
-The gateway will fetch and validate SOAP/XML orders, map them into the domain, persist them in SQL Server, and expose imports and reads over REST. The planned test strategy includes a real Windows WCF exchange, xUnit and real SQL Server integration tests.
+Follow the [local setup and rehearsal guide](docs/runbooks/local-mvp.md), then the [Angular instructions](src/Web/README.md). Start with a fresh isolated SQL database. Use `SO-1001` to show a first import and repeat the same ID to show the existing record. Open the order detail to inspect item order, BRL values and UTC dates. Use `SO-9999` to demonstrate a safe not-found error with a correlation ID.
 
-## Current status
+The development services use loopback. Deployment is outside this MVP.
 
-The published baseline contains planning and workflow documentation. The Windows WCF proof of concept has been implemented locally and independently exercised. The latest runtime verification passed. Final handoff, acceptance and publication are pending. See the [EIG-010 follow-up review](docs/reviews/EIG-010-follow-up-review.md). See the [EIG-010 independent review](docs/reviews/EIG-010-independent-review.md) and the [approved EIG-002/EIG-003 contracts](docs/specifications/EIG-002-EIG-003-consolidated-proposal.md). Shared contract approval is recorded; implementation and verification are pending. The intended public hosts are GitHub Pages for Angular, Railway for the gateway, Azure App Service Windows for WCF, and Azure SQL Database for persistence. Public hosting depends on technical feasibility, security, verified pricing and explicit owner approval. The local MVP takes precedence.
+## Engineering and verification
 
-- [Project plan](PROJECT_PLAN.md) for scope, architectural decisions and acceptance criteria.
-- [Agent instructions](AGENTS.md) for architecture constraints and worktree workflow.
-- [Task backlog](TASKS.md) for acceptance criteria, dependencies and ownership.
-- [Project status](STATUS.md) for decisions, blockers and verification evidence.
-- [Multi-agent governance and first publication plan](docs/workflows/multi-agent-governance.md) for owner delegation, centralized Git operations, handoff and protected-branch PRs.
+- [SOAP contract](docs/contracts/legacy-orders/v1/README.md) and [REST contract](docs/contracts/gateway/v1/openapi.yaml)
+- [SQL schema and test procedure](database/README.md)
+- [Acceptance criteria](PROJECT_PLAN.md#13-acceptance-criteria) and [local verification evidence](docs/runbooks/mvp-evidence.md)
+
+The gateway enforces bounded XML and exact money validation before any write. SQL uses parameterized ADO.NET commands, a named unique constraint and one transaction for the order and its lines. The first valid commit wins. A repeat or concurrent loser returns the original persisted snapshot.
