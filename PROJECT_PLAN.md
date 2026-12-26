@@ -1,8 +1,8 @@
 # Enterprise Integration Gateway (EIG) — Project Plan
 
-**Status:** EIG-010 follow-up runtime checks passed; final corrections approved, rerun and acceptance pending\
-**Target MVP date:** 2026-12-28 (Monday)\
-**Last updated:** 2026-12-24\
+**Status:** Local MVP complete and accepted on the published revision `938e7578f2e3c262b1be02c9ff100770113d6ccc`. AC-01 through AC-13 are evidenced. Public hosting and AC-14 are future work.\
+**Local MVP closed:** 2026-12-26\
+**Last updated:** 2026-12-26\
 **Owner:** Project owner\
 **Audience:** Project owner, ChatGPT, Codex and other development agents
 
@@ -160,7 +160,7 @@ EnterpriseIntegrationGateway/
 └── docker-compose.yml
 ```
 
-A separate modern solution and Windows legacy solution may be preferable to forcing incompatible build tools into one solution. Decide actual solution names and build commands when initializing the repository; record them in README and AGENTS. Database scripts are ordered and versioned; schema changes become new scripts rather than silently editing already-applied scripts.
+The MVP uses separate Windows LegacyERP and modern Gateway solutions. The [local runbook](docs/runbooks/local-mvp.md) links the verified build and startup commands. Database scripts are ordered and versioned; schema changes become new scripts rather than silently editing already-applied scripts.
 
 ## 6. Contracts and decision status
 
@@ -171,10 +171,9 @@ Section 6.1 records the approved EIG-010 SOAP contract. Sections 6.2–6.4 summa
 The owner approved the local EIG-010 wire contract in the [EIG-010 technical specification](docs/specifications/EIG-010-windows-wcf-poc.md). It defines the service and operation, request and response shapes, SOAP actions, typed fault, fixture values, limits, file boundaries and acceptance evidence.
 
 - Use genuine WCF on .NET Framework 4.8 and Windows IIS Express as the primary host. Use loopback-only HTTP on port 5081 when available, SOAP 1.1 and `basicHttpBinding`.
-- Publish WSDL for `LegacyOrderService.GetOrderByExternalId` in `urn:eig:legacy:orders:v1`. Review the observed WSDL and imported schemas before publishing them under `docs/contracts/legacy-orders/v1/`.
-- Run both the PowerShell SOAP smoke suite and an independent minimal `net10.0` client against the live Windows service. Both must demonstrate success and the typed `OrderNotFound` fault.
-- Restore the original acyclic native WSDL layout. Publish the native WSDL/XSD with normative documentation of required fields, nullability and item cardinality after verifying the restored graph.
-- Review the [EIG-010 independent review](docs/reviews/EIG-010-independent-review.md) and confirm the final wire contract before implementing the approved bounded HttpClient/XML adapter. The BCL client demonstrated interoperability with the prior WCF snapshot; the production adapter and its tests remain pending.
+- The reviewed [native WSDL/XSD bundle](docs/contracts/legacy-orders/v1/README.md) publishes `LegacyOrderService.GetOrderByExternalId` in `urn:eig:legacy:orders:v1`. It records required fields, nullability and runtime item cardinality. Its native import graph was verified as acyclic.
+- The PowerShell SOAP suite and the independent `net10.0` client both observed success and the typed `OrderNotFound` fault against real Windows WCF. See the [EIG-010 follow-up review](docs/reviews/EIG-010-follow-up-review.md).
+- The bounded HttpClient/XML adapter also passed both live WCF cases using the production handler. See the [final checkpoint](docs/workflows/session-checkpoint.md).
 
 ### 6.2 Validation and mapping
 
@@ -298,21 +297,19 @@ Do not assume a particular product-code uniqueness rule without a business requi
 | --- | --- |
 | LegacyERP | Windows host, IIS or IIS Express; .NET Framework 4.8 Developer Pack and compatible Visual Studio/MSBuild tooling |
 | Gateway | Local .NET 10 SDK or Linux container |
-| SQL Server | SQL Server 2022 Developer via Docker Compose is the owner-approved local preference. Host readiness, licensing and provisioning remain gated. |
+| SQL Server | SQL Server 2022 Developer via Docker Compose, verified with authenticated TLS and a dedicated test database. |
 | Web | Angular dev server, pinned supported Node.js/npm versions |
 | Compose | SQL Server, gateway if useful, optional local supporting services only |
 
 A Linux container cannot natively run Microsoft .NET Framework 4.8. Keep legacy hosting on Windows. If the gateway is containerized, validate access to the Windows ERP endpoint through a suitable host address and IIS binding/firewall configuration; do not assume container `localhost` reaches the host. Restrict local service exposure while permitting only necessary connections.
 
-Setup documentation must cover prerequisites, SQL Server license/developer use, environment variables, schema initialization, ERP startup, gateway startup, frontend startup, fixture IDs, test commands and troubleshooting. Verify Docker image/platform compatibility and available memory on the owner's environment. Actual commands and ports are to be recorded after project creation and execution; do not represent speculative commands as verified.
-
-Suggested configuration keys (names provisional): `ConnectionStrings__GatewayDb`, `LegacyErp__Endpoint`, `LegacyErp__TimeoutSeconds`, `LegacyErp__ApiKey` (if approved), `Cors__AllowedOrigins`. Frontend receives only public API base URL, not secrets. Supply placeholders in example configuration.
+The [local runbook](docs/runbooks/local-mvp.md) records prerequisites, loopback endpoints, fictional fixture IDs, schema preparation, process startup and shutdown, and troubleshooting. It uses `ConnectionStrings__GatewayDb` and `LegacyErp__Endpoint` for the local demo. The [SQL guide](database/README.md) covers isolation and provisioning, and the [Angular guide](src/Web/README.md) covers the pinned toolchain and local proxy.
 
 ## 9. UI design and demonstration
 
-Angular will initially use client-side rendering (CSR). Browser-side animations and interactive experiences remain in scope; server-side rendering (SSR) is outside the MVP requirements.
+The Angular MVP uses client-side rendering (CSR). Browser-side animations and interactive experiences remain in scope; server-side rendering (SSR) is outside the MVP requirements.
 
-Build UI after the backend path is operational. Proposed screens: a single responsive integration workspace with import action, order list and detail view.
+After backend verification, the project delivered one responsive workspace with an import action, order list and detail view. The following items describe the UI requirements and optional features.
 
 - Show a small example list of valid fictional IDs and an import form; prevent accidental repeated clicks while a request is pending, but rely on backend idempotency for correctness.
 - Distinguish new imports from existing imports using HTTP status and messages.
@@ -427,7 +424,7 @@ Capture commands, exit codes and relevant output. Report failures, skipped tests
 
 ## 14. CI/CD and operational diagnostics
 
-CI is separate from deployment. Implement appropriate GitHub Actions jobs once actual project/toolchain commands exist:
+The local MVP has four GitHub Actions component jobs. The [reviewed PR #8 run](https://github.com/MorriganDM/enterprise-integration-gateway/actions/runs/51996306940) passed Windows WCF build and money checks, Gateway Release build and unit tests, real SQL Server integration tests, and Angular production build and tests. The component plan and quality guidance are recorded below.
 
 1. Modern gateway: supported Linux (or verified alternate runner), install .NET 10 SDK, restore/build Release and execute unit tests.
 2. SQL integration: start a disposable SQL Server instance on a compatible runner, initialize scripts, wait for readiness, run integration tests and clean up.
@@ -441,18 +438,9 @@ Structured logging should include correlation ID, operation, canonical synthetic
 
 ## 15. Execution schedule and gates
 
-Target: demonstrable local MVP by Monday, 2026-12-28. These dates are proposed focus windows, not promises or assumptions about the owner's availability.
+The local MVP execution cycle closed on 2026-12-26, ahead of the approved cutoff on 2026-12-27 at 16:00 Brasília time (19:00 UTC). The Windows WCF PoC and shared contracts preceded the Gateway and SQL work. Real backend verification preceded the Angular demo. The owner accepted EIG-002 through EIG-007 with the [observed AC-01 through AC-13 results](docs/runbooks/mvp-evidence.md).
 
-| Window | Focus and deliverable | Gate |
-| --- | --- | --- |
-| Dec 24 | Approve planning baseline, SOAP/REST contracts, domain rules and data model; identify Windows tooling; begin WCF PoC only after explicit implementation instruction. | Contract baseline agreed |
-| Dec 25 | Complete WCF PoC, scaffold compatible solutions, SQL container and schema; prove a real order retrieval. | WCF + SQL independently usable |
-| Dec 26 | Implement typed SOAP adapter, XML validation, mapping, ADO.NET transaction and import/list/detail endpoints. | Successful end-to-end backend path |
-| Dec 27 | Add failure/concurrency tests and diagnostics; minimal Angular integration workspace. | Core acceptance evidence and UI smoke test |
-| Dec 28 | Finish responsive UI, run regression, document setup/known limitations, rehearse an interview explanation. | Local demo ready |
-| After core gate if time allows | CI runner checks, cloud PoCs and authorized deployment. | All cloud compatibility, security and budget gates satisfied |
-
-The WCF PoC precedes full gateway implementation because toolchain/hosting compatibility is a critical risk. Cloud validation may be time-boxed separately when authorized; do not let it block the local MVP. If the deadline becomes unrealistic, cut optional animation/XML viewer/public deployment first. Do not cut atomic persistence, secure XML parsing, critical failure handling or verification. Replan openly rather than claiming completion prematurely.
+The [final checkpoint](docs/workflows/session-checkpoint.md) records the exact integrated revisions, the release of worktrees and the preserved local environment. Rehearsal and study use the [local runbook](docs/runbooks/local-mvp.md). Public hosting and AC-14 remain future work under the existing provider, security and budget gates.
 
 ## 16. Risks and alternatives
 
@@ -503,13 +491,10 @@ Every completed increment includes an accepted specification, focused implementa
 
 Record accepted changes in this table or a numbered ADR under `docs/adr/`; keep status and rationale current.
 
-## 20. Working method and immediate next steps
+## 20. Working method and resumption
 
-1. The owner approved the EIG-010 SOAP contract. Gateway and persistence contracts are approved. Their implementation and verification remain pending.
-2. Use the [EIG-010 technical specification](docs/specifications/EIG-010-windows-wcf-poc.md) for the exact scope and acceptance criteria, including the live .NET 10 interoperability test.
-3. The owner formally delegates by sending the responsible agent a scoped prompt with explicit authorization. An assessment or documentation assignment leaves implementation pending.
-4. Executors perform the authorized work, test it locally and hand off the reviewed file scope and evidence. The Coordinator independently reviews the result and handles all agent-side staging, commits, publication, PR and CI operations, merges and synchronization. The owner retains final authority and may perform those operations personally.
-5. Use the [multi-agent governance and first publication plan](docs/workflows/multi-agent-governance.md) for the proposed PR sequence, active-worktree boundaries and owner decision on sole-maintainer PR approvals. Use the [first publication checklist](docs/workflows/first-publication-checklist.md) for selected files, commit units and authorization gates. Discuss backend decisions with the owner before proceeding to the next increment.
-6. Continue the remaining increments in the schedule, with cloud validation gated by compatibility, security, spending limits and explicit authorization.
+- Use [AGENTS.md](AGENTS.md) and the [integration procedures](docs/workflows/multi-agent-governance.md) for delegation, independent review, Git authorization and handoff rules.
+- Use [STATUS.md](STATUS.md), [TASKS.md](TASKS.md) and the [final checkpoint](docs/workflows/session-checkpoint.md) to resume from observed state. The local demo and study sequence is in the [runbook](docs/runbooks/local-mvp.md).
+- A future public demo requires separate owner authorization and the AC-14 verification gates. The [first publication checklist](docs/workflows/first-publication-checklist.md) records the initial publication history.
 
 Use English for repository documentation, identifiers and technical artifacts; discuss decisions, guidance and progress with the owner in Brazilian Portuguese unless he requests otherwise.
