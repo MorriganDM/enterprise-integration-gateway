@@ -31,7 +31,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -sha256 \
   -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' \
   -addext 'keyUsage=critical,keyCertSign,cRLSign' \
   -keyout "$scratch/ca.key" -out "$scratch/trust/ca.pem" 2>"$scratch/openssl.log"
-openssl req -new -newkey rsa:2048 -nodes -subj '/CN=127.0.0.1' \
+openssl req -new -newkey rsa:2048 -nodes -subj '/CN=localhost' \
   -keyout "$scratch/seed/server.key" -out "$scratch/server.csr" 2>"$scratch/openssl.log"
 cat > "$scratch/server.ext" <<'EOF'
 basicConstraints=critical,CA:FALSE
@@ -74,7 +74,7 @@ docker run --rm --network none --user 0 --entrypoint /bin/bash \
     install -o 10001 -g 0 -m 0400 /seed/server.pem /var/opt/mssql/tls/server.pem
     install -o 10001 -g 0 -m 0400 /seed/mssql.conf /var/opt/mssql/mssql.conf
   '
-container=$(docker create --name "$name" --publish 127.0.0.1:14333:1433 \
+container=$(docker create --name "$name" --hostname localhost --publish 127.0.0.1:14333:1433 \
   --mount "type=volume,src=$volume,dst=/var/opt/mssql" \
   --mount "type=bind,src=$scratch/trust,dst=/run/eig-ca,readonly" \
   --mount "type=bind,src=$scratch/trust/ca.pem,dst=/etc/ssl/certs/ca-certificates.crt,readonly" \
@@ -85,7 +85,7 @@ sqlcmd() {
   SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" docker exec -i --env SQLCMDPASSWORD \
     --env SSL_CERT_FILE=/run/eig-ca/ca.pem --env SSL_CERT_DIR=/run/eig-ca \
     "$container" /opt/mssql-tools18/bin/sqlcmd \
-    -S tcp:127.0.0.1,1433 -U sa -N -b -l 3 -t 15 "$@"
+    -S tcp:localhost,1433 -U sa -N -b -l 3 -t 15 "$@"
 }
 
 ready=false
@@ -118,7 +118,7 @@ GO
 SQL
 unset MSSQL_SA_PASSWORD
 
-connection="Server=127.0.0.1,14333;Initial Catalog=EIG_Test_CI;Encrypt=True;TrustServerCertificate=False;Connect Timeout=5"
+connection="Server=127.0.0.1,14333;Initial Catalog=EIG_Test_CI;Encrypt=True;TrustServerCertificate=False;HostNameInCertificate=localhost;Connect Timeout=5"
 SSL_CERT_FILE="$scratch/trust/ca.pem" SSL_CERT_DIR="$scratch/trust" \
   EIG_DATABASE_TEST_PROVISIONER_CONNECTION_STRING="$connection;User ID=eig_ci_provisioner;Password=$provisioner_password" \
   EIG_DATABASE_TEST_RUNTIME_CONNECTION_STRING="$connection;User ID=eig_ci_runtime;Password=$runtime_password" \
