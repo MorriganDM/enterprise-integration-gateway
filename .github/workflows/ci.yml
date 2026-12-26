@@ -1,0 +1,54 @@
+name: Component CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-build-and-money:
+    name: Windows WCF build and money checks
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build LegacyERP
+        shell: powershell
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $msbuild = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find MSBuild\Current\Bin\MSBuild.exe | Select-Object -First 1
+          if (-not $msbuild) { throw 'MSBuild was not found on the Windows runner.' }
+          & $msbuild src/LegacyERP/LegacyERP.csproj /m /p:Configuration=Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run directed monetary checks
+        shell: powershell
+        run: .\tests\ContractTests\LegacyWcf\Invoke-MoneyValidationTests.ps1
+
+  gateway-build-and-unit:
+    name: .NET 10 Gateway build and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        with:
+          global-json-file: tests/ContractTests/LegacyWcf/InteropClient/global.json
+      - name: Select the repository SDK
+        run: |
+          if [ ! -f global.json ]; then
+            cp tests/ContractTests/LegacyWcf/InteropClient/global.json global.json
+          fi
+          dotnet --version
+      - name: Restore and build Release
+        run: |
+          dotnet restore Gateway.sln
+          dotnet build Gateway.sln --configuration Release --no-restore
+      - name: Run Gateway unit tests
+        run: dotnet test tests/UnitTests/Gateway/Gateway.UnitTests.csproj --configuration Release --no-build --no-restore
