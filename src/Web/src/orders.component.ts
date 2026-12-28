@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, Pipe, PipeTransform, signal } from '@angular/core';
 import { describeProblem, OrderDetail, OrderPage, OrdersApi, ProblemView } from './orders-api';
+import { WorkspaceHeaderComponent } from './workspace-header.component';
 
 @Pipe({ name: 'brl' })
 export class BrlPipe implements PipeTransform {
@@ -12,13 +13,13 @@ export class BrlPipe implements PipeTransform {
 
 @Component({
   selector: 'eig-orders',
-  imports: [DatePipe, BrlPipe],
+  imports: [DatePipe, BrlPipe, WorkspaceHeaderComponent],
+  styleUrl: './orders.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './orders.component.html',
 })
 export class OrdersComponent {
   private readonly api = inject(OrdersApi);
-  protected readonly examples = ['SO-1001', 'SO-1002', 'SO-1003'];
   protected readonly externalId = signal('');
   protected readonly pendingImport = signal(false);
   protected readonly lastImport = signal('');

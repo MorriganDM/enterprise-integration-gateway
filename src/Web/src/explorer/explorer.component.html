@@ -1,0 +1,128 @@
+<eig-workspace-header [explorer]="true">
+  <div class="tools">
+    <button title="Presenter notes and keyboard shortcuts" aria-label="Presenter notes and keyboard shortcuts" (click)="notes.showModal(); notesOpen.set(true)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v13l-5 5H4z M15 21v-5h5 M8 8h8 M8 12h5"/></svg>
+    </button>
+    <button [title]="fullscreen() ? 'Exit fullscreen (F)' : 'Enter fullscreen (F)'" [attr.aria-label]="fullscreen() ? 'Exit fullscreen' : 'Enter fullscreen'" (click)="toggleFullscreen()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="fullscreen() ? 'M3 8h5V3 M16 3v5h5 M3 16h5v5 M16 21v-5h5' : 'M3 8V3h5 M16 3h5v5 M3 16v5h5 M16 21h5v-5'"/></svg>
+    </button>
+  </div>
+</eig-workspace-header>
+@if (message()) { <p role="alert">{{ message() }}</p> }
+<main class="wrap">
+  <nav class="sections" aria-label="Presentation sections">
+    @for (item of sections; track item; let i = $index) {
+      <button [attr.aria-current]="section() === i ? 'page' : null" (click)="select(i)">{{ item.name }}</button>
+    }
+  </nav>
+
+  @switch (section()) {
+    @case (0) {
+      <section class="problem">
+        <h1>Modernize without replacing the legacy ERP.</h1>
+        <div class="stage"><eig-topology [intro]="true" /></div>
+      </section>
+    }
+    @case (1) {
+      <section class="solution">
+        <div class="stage">
+          <span class="mode">Simulation · SO-1001 · Step {{ step() }}</span>
+          <eig-topology [flow]="operation().flow" [existing]="!!operation().repeat" />
+        </div>
+        <div class="operation">
+          <div class="readout" (pointerenter)="hovering.set($event.pointerType === 'mouse')"
+            (pointerleave)="hovering.set(false)" (pointercancel)="hovering.set(false)">
+            <div aria-live="polite" aria-atomic="true">
+              <h1>{{ operation().title }}</h1>
+              <p>{{ operation().body }}</p>
+            </div>
+            <div class="track" aria-hidden="true">
+              @for (item of [operation()]; track item) {
+                <div class="remaining" (animationend)="advance(1)"></div>
+              }
+            </div>
+          </div>
+          <div class="transport" role="group" aria-label="Flow controls">
+            <button title="Previous operation (↑)" aria-label="Previous operation" (click)="advance(-1)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+            </button>
+            <button class="play" [attr.aria-label]="paused() ? 'Resume' : 'Pause'" [title]="paused() ? 'Resume' : 'Pause'" (click)="toggle()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" [attr.d]="paused() ? 'M7 4v16l13-8z' : 'M6 5h4v14H6z M14 5h4v14h-4z'"/></svg>
+            </button>
+            <button title="Next operation (↓)" aria-label="Next operation" (click)="advance(1)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+    }
+    @case (2) {
+      <section class="development">
+        <h1>Human oversight of AI development</h1>
+        <div class="stage">
+          <div class="pipeline">
+            <div class="phase">
+              <svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="19" cy="15" r="8"/><path d="M4 40v-4a15 12 0 0 1 30 0v4zM32 9a7 7 0 0 1 0 13m4 5q9 2 8 12h-5"/></svg>
+              <h2>Human owner</h2><p>Scope and approval</p>
+              <strong>AI technical mentor</strong><p>Guidance and review</p>
+            </div>
+            <div class="phase">
+              <svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="17" y="4" width="14" height="12" rx="3"/><path d="M24 16v8M8 32v-8h32v8M24 24v8"/><rect x="3" y="32" width="10" height="11" rx="2"/><rect x="19" y="32" width="10" height="11" rx="2"/><rect x="35" y="32" width="10" height="11" rx="2"/></svg>
+              <h2>AI Coordinator</h2><p>Task delegation</p>
+              <strong>Specifications</strong><p>Acceptance criteria</p>
+            </div>
+            <div class="phase">
+              <svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="11" cy="9" r="5"/><circle cx="11" cy="39" r="5"/><circle cx="37" cy="9" r="5"/><path d="M11 14v20m0-3c0-13 26 0 26-17"/></svg>
+              <h2>Specialized AI agents</h2><p>Isolated Git worktrees</p>
+              <strong>Implementation</strong><p>WCF · SQL · API · UI</p>
+            </div>
+            <div class="phase">
+              <svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 10v12c0 11-8 18-18 23C14 40 6 33 6 22V10zM15 23l6 6 12-13"/></svg>
+              <h2>Independent review</h2><p>Automated tests</p>
+              <strong>Pull requests and CI</strong><p>Owner acceptance</p>
+            </div>
+          </div>
+        </div>
+        <p class="summary">AI agents implemented substantial parts of EIG under human direction. The owner accepted the verified local MVP.</p>
+      </section>
+    }
+    @case (3) {
+      <section class="results">
+        <h1>Local MVP delivered</h1>
+        <div class="stage conclusion">
+          <div>
+            <h2>Delivered</h2>
+            <ul>
+              <li>Working local MVP</li>
+              <li>Real SOAP integration with WCF</li>
+              <li>Transactional SQL Server persistence</li>
+              <li>Automated tests and CI</li>
+            </ul>
+          </div>
+          <div>
+            <h2>Next steps</h2>
+            <ul>
+              <li>Evaluate public hosting options</li>
+              <li>Validate production security, compatibility and cost</li>
+            </ul>
+            <p>Public hosting remains deferred, subject to feasibility checks and owner approval.</p>
+          </div>
+        </div>
+      </section>
+    }
+  }
+</main>
+<dialog #notes aria-labelledby="notes-title" (close)="notesOpen.set(false)">
+  <article>
+    <button autofocus (click)="notes.close()">Close</button>
+    <h2 id="notes-title">{{ sections[section()].name }}</h2>
+    @for (paragraph of sections[section()].notes; track paragraph) {
+      <p>{{ paragraph }}</p>
+    }
+    <h3>Keyboard shortcuts</h3>
+    <p>← / → or 1–4 &nbsp; Select section<br>F &nbsp; Toggle fullscreen<br>Esc &nbsp; Close notes</p>
+    @if (section() === 1) {
+      <p>↑ / ↓ &nbsp; Previous or next operation<br>Space &nbsp; Pause or resume when focus is on the page</p>
+    }
+  </article>
+</dialog>

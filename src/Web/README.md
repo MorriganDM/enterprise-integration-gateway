@@ -1,4 +1,4 @@
-# EIG orders workspace
+# EIG Orders and Architecture Explorer
 
 The Angular application displays synthetic orders from the Gateway REST API. The local development server proxies `/api/**` to `http://127.0.0.1:5070` using `proxy.conf.json`. The frontend does not connect to WCF or SQL Server directly and requires no credentials.
 
@@ -12,6 +12,14 @@ npm start
 ```
 
 Open `http://127.0.0.1:4200`. If the Gateway uses another loopback port, adjust the target in the local proxy configuration before starting the dev server. Use a current browser with JSON reviver source support, such as Chrome 151, so decimal amounts and 64-bit order IDs can be preserved exactly.
+
+## Present the architecture
+
+Choose **Architecture Explorer** or open `/architecture` directly. The four sections simulate the integration entirely in the browser. **Orders** opens the operational workspace at `/` and requests the Gateway list. Both entry points need the same Angular index fallback when serving the production build.
+
+Choose one of four sections with 1–4, Left and Right or Page Up and Page Down. F toggles fullscreen. The notes button opens supporting information. The Solution Flow loops automatically. Hover over its caption or progress bar to pause temporarily, use Space on the page or the pause button to toggle playback, and use Up and Down or the operation arrows to inspect the flow. In Orders, type the external ID manually.
+
+For an isolated preview, check that a separate loopback port is free and run `npm start -- --port 4397` from this directory. Record the terminal and listener PID. Open `http://127.0.0.1:4397/architecture` with the browser network panel recording and backend traffic blocked. Exercise both scenarios, fullscreen, keyboard controls, reduced motion and narrow layouts. Check for zero backend attempts before opening Orders. Intercept Orders requests with synthetic responses for dashboard checks when the proxy targets a running demo. Stop that terminal with Ctrl+C and confirm the listener has closed.
 
 ## Verify
 
