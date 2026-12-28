@@ -2,6 +2,8 @@
 
 The database schema and ADO.NET repository use SQL Server with `Microsoft.Data.SqlClient`. Entity Framework is not used. SQL integration tests require the already approved local SQL Server Developer instance and use an isolated `EIG_Test_<run-id>` database.
 
+For a fresh Windows environment, start with the [local SQL setup guide](../docs/runbooks/local-sql.md). See the [demo runbook](../docs/runbooks/local-mvp.md) for reusable demo databases, Gateway startup and reset.
+
 ## Versioned schema
 
 Apply `001_create_schema.sql` once to a new, empty database. The script runs transactionally and refuses to run when user objects already exist. It creates `Orders`, `OrderItems`, named constraints, and the indexes used by item retrieval and order listing. The EIG-002 tests run this script from the test fixture when a new test database is first used.
@@ -26,7 +28,7 @@ Pass the printed run ID to the test runner:
 
 The runner loads the DPAPI credentials in memory, sets test connection strings only for the child process, and clears those environment variables afterward. It never prints connection strings. Run the project’s normal `dotnet restore` first when package assets are not already restored; the runner uses `--no-restore`.
 
-Each test run needs a new run ID and fresh database because the numbered schema script is intentionally not re-applied to an existing schema. The integration suite leaves its test database and rows intact. There is no cleanup command in this repository; do not target `EIG_Dev` or another run’s database.
+Each test run needs a new run ID and fresh database because the numbered schema script is intentionally not re-applied to an existing schema. The integration suite leaves its test database and rows intact. Keep integration test databases separate from demo reset targets and from EIG_Dev.
 
 ## Empty schema database for combined-flow checks
 

@@ -1,9 +1,19 @@
-﻿$ErrorActionPreference="Stop"
-$repo = (Get-Location).Path
-$iisExpress = 'C:\Program Files\IIS Express\iisexpress.exe'
-$userConfig = Join-Path $env:USERPROFILE 'Documents\IISExpress\config\applicationhost.config'
-$testRoot = Join-Path $repo 'tests\ContractTests\LegacyWcf'
-$clientRoot = Join-Path $testRoot 'InteropClient'
+#requires -Version 5.1
+[CmdletBinding()]
+param([string] $IisExpressRoot)
+
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
+if (!$IisExpressRoot) {
+    $IisExpressRoot = Join-Path $env:ProgramFiles 'IIS Express'
+    if (!(Test-Path -LiteralPath (Join-Path $IisExpressRoot 'iisexpress.exe'))) {
+        $IisExpressRoot = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'IIS Express'
+    }
+}
+$iisExpress = Join-Path $IisExpressRoot 'iisexpress.exe'
+$template = Join-Path $IisExpressRoot 'config\templates\PersonalWebServer'
+$hostTemplate = Join-Path $template 'applicationhost.config'
+$aspNetTemplate = Join-Path $template 'aspnet.config'
 $hostDirectory = Join-Path $env:TEMP ('EIG010-IISExpress-' + [guid]::NewGuid().ToString('N'))
 $evidenceDirectory = if ($env:EIG010_EVIDENCE) { $env:EIG010_EVIDENCE } else { Join-Path $env:TEMP ('EIG010-evidence-' + [guid]::NewGuid().ToString('N')) }
 $hostProcess = $null
@@ -85,21 +95,27 @@ function Invoke-BoundedHttpRequest {
 
 try {
     if (!(Test-Path -LiteralPath $iisExpress)) { throw "IIS Express not found: $iisExpress" }
-    if (!(Test-Path -LiteralPath $userConfig)) { throw "IIS Express config not found: $userConfig" }
+    if (!(Test-Path -LiteralPath $hostTemplate) -or !(Test-Path -LiteralPath $aspNetTemplate)) { throw "IIS Express templates not found under $template" }
 
     foreach ($candidate in 5180..5199) {
         if (Test-PortAvailable $candidate) { $port = $candidate; break }
     }
-    if ($null -eq $port) { throw 'No free loopback TCP port found in 5081-5199.' }
+    if ($null -eq $port) { throw 'No free loopback TCP port found in 5180-5199.' }
     $endpoint = "http://127.0.0.1:$port/LegacyOrderService.svc"
     "Selected endpoint: $endpoint"
 
     New-Item -ItemType Directory -Force -Path $hostDirectory, $evidenceDirectory | Out-Null
     $hostConfig = Join-Path $hostDirectory 'applicationhost.config'
-    Copy-Item -LiteralPath $userConfig -Destination $hostConfig
+    Copy-Item -LiteralPath $hostTemplate -Destination $hostConfig
     $config = [System.Xml.XmlDocument]::new()
     $config.PreserveWhitespace = $true
+    $config.XmlResolver = $null
     $config.Load($hostConfig)
+    $aspNetConfig = Join-Path $hostDirectory 'aspnet.config'
+    Copy-Item -LiteralPath $aspNetTemplate -Destination $aspNetConfig
+    foreach ($pool in $config.SelectNodes('/configuration/system.applicationHost/applicationPools/add[@CLRConfigFile]')) {
+        $pool.SetAttribute('CLRConfigFile', $aspNetConfig)
+    }
     $site = $config.SelectSingleNode("/configuration/system.applicationHost/sites/site[@name='WebSite1']")
     if ($null -eq $site) { throw 'WebSite1 was not found in the copied IIS Express config.' }
     $rootVirtualDirectory = $site.SelectSingleNode("application[@path='/']/virtualDirectory[@path='/']")

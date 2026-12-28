@@ -1,70 +1,40 @@
 # Run the local EIG demo
 
-Use Windows with Visual Studio MSBuild and .NET Framework 4.8 targeting tools, IIS Express, .NET SDK 10, Docker Desktop with Linux containers, and the Node/npm versions pinned by `src/Web`. The service data is fictional. All endpoints used by this guide are loopback.
+Follow the [local setup](../../README.md#local-setup) for prerequisites, builds and terminal commands. Everything uses fictional orders and loopback. The [SQL setup guide](local-sql.md) covers first-time CA, TLS and container configuration and restarting an existing environment.
 
 ## Prepare SQL Server
 
-Start the existing SQL Server 2022 Developer instance using the [SQL provisioning guide](../../database/README.md). Keep the data and TLS volumes. Keep the approved CA trusted and credentials outside Git. Use the runtime identity for the gateway and a separate provisioning identity for the versioned schema.
+The [README](../../README.md#local-setup) creates a reusable database with Initialize-DatabaseIntegrationTest.ps1 -Demo, then applies the versioned schema once. Save the run ID and the database name printed by provisioning. Reuse both on restart. The Gateway uses only that run's restricted runtime identity. Keep schema provisioning and SQL integration tests separate from the live demo. [Database guide](../../database/README.md)
 
-For an authorized isolated demo run from the repository root, choose a fresh run ID and use the Windows PowerShell scripts:
+## Reset between rehearsals
+
+Stop the Gateway and let active imports finish. Keep SQL Server and its trusted certificate available. From the repository root, run the following as the Windows user who provisioned the demo:
 
 ```powershell
-$run = 'Demo_' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ')
-powershell.exe -NoProfile -File database/local/Initialize-DatabaseIntegrationTest.ps1 -RunId $run
-powershell.exe -NoProfile -File database/local/Apply-DatabaseSchema.ps1 -RunId $run
+powershell.exe -NoProfile -File .\database\local\Reset-DemoDatabase.ps1 -DatabaseName (Read-Host 'Exact enrolled demo database name')
 ```
 
-This creates a dedicated database and dedicated identities. The schema requires an empty database. Reuse the prepared database after startup. To verify the repository suite, use a different fresh run ID and run `Invoke-DatabaseIntegrationTests.ps1 -RunId <id>` after restore. The test fixture applies its own schema.
+Review the target and type RESET, a space and the exact database name. Blank or different input cancels. Reset checks the actual database, Developer instance, scoped login and the marker created by provisioning with -Demo. Earlier unmarked databases are ineligible. Use a separate enrolled demo and preserve the earlier databases.
+
+The transaction deletes order items before orders and verifies both tables are empty before commit. Schema, constraints, indexes, identity counters, users and permissions are retained. SQL failures before commit roll back. If a connection failure leaves commit uncertain, leave writers stopped and check both tables before retrying. Repeating the operation on an eligible empty database is safe. To recover previous data, restore a backup separately or reimport the fictional fixtures.
 
 ## Run the components
 
-1. Build WCF Release using the [Legacy runbook](../../tests/ContractTests/LegacyWcf/RUNBOOK.md). In a separate terminal from the repository root, set the evidence directory and start the same loopback holder used during local verification. Keep this terminal open and note the printed endpoint.
-```powershell
-$env:EIG010_EVIDENCE = Join-Path $env:TEMP ('eig-demo-' + [guid]::NewGuid().ToString('N'))
-powershell.exe -NoProfile -File tests/IntegrationTests/EndToEnd/Hold-LocalWcf.ps1
-```
+1. Start the WCF holder following the [README](../../README.md#local-setup). It uses the installed IIS Express template with a session-local config and prints READY with the chosen endpoint. Append ?wsdl to check metadata. Use -IisExpressRoot for a custom IIS Express installation. The holder has a 55-minute maximum lifetime.
+2. In another terminal, use the saved run ID and WCF URL with [Start-DemoGateway.ps1](../../database/local/Start-DemoGateway.ps1). It uses the runtime DPAPI credential, certificate-validated SQL and a process-scoped connection string. The default port is 5070. Request /health for process liveness and /api/orders?page=1&pageSize=20 for a read-only SQL check. If selecting a different port, also point the local Angular proxy to that port.
+3. Start Angular from src/Web using the lockfile. Open http://127.0.0.1:4200/ for Orders and http://127.0.0.1:4200/architecture for the Explorer. The Explorer can be used while the backend is stopped.
 
-To request a controlled shutdown, create an empty file named `stop` in the printed session's evidence directory from another terminal. The holder stops its own process and also has a bounded lifetime.
-
-2. Build the gateway with `dotnet build Gateway.sln -c Release`. In a PowerShell 7 terminal owned by the same Windows user, configure the following values. Use the endpoint that IIS Express reported.
-
-```powershell
-$endpoint = 'http://127.0.0.1:5180/LegacyOrderService.svc'
-$database = 'EIG_Test_' + $run
-$directory = Join-Path $env:LOCALAPPDATA 'EIG/SqlServer/tests'
-$runtime = Import-Clixml (Join-Path $directory "$database.runtime.xml")
-$connection = [System.Data.SqlClient.SqlConnectionStringBuilder]::new()
-$connection['Data Source'] = 'tcp:127.0.0.1,14333'
-$connection['Initial Catalog'] = $database
-$connection['User ID'] = $runtime.UserName
-$connection['Password'] = $runtime.GetNetworkCredential().Password
-$connection['Encrypt'] = $true
-$connection['TrustServerCertificate'] = $false
-$connection['Persist Security Info'] = $false
-try {
-    $env:ConnectionStrings__GatewayDb = $connection.ConnectionString
-    $env:LegacyErp__Endpoint = $endpoint
-    dotnet run --project src/Gateway.Api -c Release --no-build -- --urls http://127.0.0.1:5070
-} finally {
-    Remove-Item Env:ConnectionStrings__GatewayDb,Env:LegacyErp__Endpoint -ErrorAction SilentlyContinue
-    $connection.Clear()
-}
-```
-
-3. Start Angular from `src/Web` using the package lockfile and its documented loopback start command. Use the local development proxy for the gateway at port 5070. The browser only accesses the REST API.
+Stop Angular and Gateway with Ctrl+C in their terminals. For WCF, create an empty file called stop in the evidence directory printed at startup, using New-Item -ItemType File -Path (Join-Path $wcfEvidence 'stop') after assigning $wcfEvidence to that printed directory. The holder stops only its own process. Preserve the SQL container, credentials, volumes and databases.
 
 ## Demonstrate and diagnose
 
-Start with an empty database. Import SO-1001, inspect the persisted detail and repeat the same ID. Also try SO-9999. For the scripted backend acceptance, run:
+On an empty demo, type SO-1001. Verify 201 and Location, inspect the saved items, then repeat and verify 200 with the same snapshot. SO-9999 demonstrates a safe 404 and correlation ID when the ERP is available. A saved order still replays if only ERP is down. See the [REST contract](../contracts/gateway/v1/openapi.yaml) and [SOAP contract](../contracts/legacy-orders/v1/README.md).
+
+The following backend smoke test writes fictional orders. Use a separate empty test database with the schema applied and Gateway configured for that database:
 
 ```powershell
-pwsh -NoProfile -File tests/IntegrationTests/EndToEnd/Invoke-BackendSmokeTests.ps1 -GatewayBaseUri http://127.0.0.1:5070/ -IsolatedTestDatabase
+pwsh -NoProfile -File .\tests\IntegrationTests\EndToEnd\Invoke-BackendSmokeTests.ps1 -GatewayBaseUri http://127.0.0.1:5070/ -IsolatedTestDatabase
 ```
-
-The runner writes fictional orders to the isolated database. The already-imported order must still replay if the ERP is unreachable. New imports fail safely when the ERP is unavailable. Use the response correlation ID with gateway diagnostics. `/health` reports only the gateway process liveness. Compare the [REST contract](../contracts/gateway/v1/openapi.yaml) and [SOAP contract](../contracts/legacy-orders/v1/README.md).
-
-Stop the Angular and gateway terminal processes and the IIS Express process you started. Preserve the existing SQL infrastructure and test data unless specifically authorized to clean the isolated run.
-
 
 ## Study the demonstrated flow
 
