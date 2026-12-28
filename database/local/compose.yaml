@@ -25,7 +25,7 @@ services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff
     platform: linux/amd64
-    container_name: eig-sql-dev-sqlserver
+    container_name: ${EIG_SQL_CONTAINER_NAME:-eig-sql-dev-sqlserver}
     hostname: localhost
     environment:
       ACCEPT_EULA: "Y"
@@ -33,7 +33,7 @@ services:
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD must come from an external local secret file}
     ports:
       - target: 1433
-        published: "14333"
+        published: "${EIG_SQL_HOST_PORT:-14333}"
         host_ip: 127.0.0.1
         protocol: tcp
     volumes:
@@ -51,10 +51,10 @@ services:
     depends_on:
       tls-bootstrap:
         condition: service_completed_successfully
-    restart: unless-stopped
+    restart: ${EIG_SQL_RESTART:-unless-stopped}
 
 volumes:
   eig-sql-dev-data:
-    name: eig-sql-dev-data
+    name: ${EIG_SQL_DATA_VOLUME:-eig-sql-dev-data}
   eig-sql-dev-tls:
-    name: eig-sql-dev-tls
+    name: ${EIG_SQL_TLS_VOLUME:-eig-sql-dev-tls}

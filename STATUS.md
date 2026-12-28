@@ -23,6 +23,8 @@ The owner accepted the local MVP. EIG-002 through EIG-007 are complete, and AC-0
 
 ## Local environment and future work
 
+EIG-011 (Architecture Explorer) and EIG-012 (demo reset and portable local setup) were integrated in [PR #10](https://github.com/MorriganDM/enterprise-integration-gateway/pull/10) and [PR #11](https://github.com/MorriganDM/enterprise-integration-gateway/pull/11). The owner accepted EIG-013 based on the live setup, start, import, stop, reset and restart on an existing Windows host. The final check verified that Start opened Orders automatically in Chrome. The [automation verification record](docs/reviews/eig-013-local-automation.md) records the remaining limits.
+
 The executor worktrees were released. At cycle close, temporary IIS Express, Gateway and Angular processes had stopped. The persistent SQL instance, volumes, databases and protected local inputs were retained. The published MVP revision and the older local worktree revisions are recorded in the [checkpoint](docs/workflows/session-checkpoint.md).
 
 EIG-008 and AC-14 are future work. GitHub Pages, Railway, Azure App Service Windows and Azure SQL remain conditional options. Public hosting requires a separate owner authorization and verification of compatibility, security controls, connectivity and cost. The local MVP has no deployment workflow.

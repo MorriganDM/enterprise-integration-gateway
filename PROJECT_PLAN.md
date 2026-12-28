@@ -305,6 +305,8 @@ A Linux container cannot natively run Microsoft .NET Framework 4.8. Keep legacy 
 
 The [local runbook](docs/runbooks/local-mvp.md) records prerequisites, loopback endpoints, fictional fixture IDs, schema preparation, process startup and shutdown, and troubleshooting. It uses `ConnectionStrings__GatewayDb` and `LegacyErp__Endpoint` for the local demo. The [SQL guide](database/README.md) covers isolation and provisioning, and the [Angular guide](src/Web/README.md) covers the pinned toolchain and local proxy.
 
+EIG-013 extends local reproduction with a checkout-scoped [setup and demo lifecycle](docs/runbooks/local-automation.md). It preserves the existing component boundaries, contracts, loopback restrictions, TLS validation and scoped database identities. The frontend-only Architecture Explorer remains a separate quick-start path. See the [automation verification record](docs/reviews/eig-013-local-automation.md) for results and acceptance gates.
+
 ## 9. UI design and demonstration
 
 The Angular MVP uses client-side rendering (CSR). Browser-side animations and interactive experiences remain in scope; server-side rendering (SSR) is outside the MVP requirements.
@@ -424,7 +426,7 @@ Capture commands, exit codes and relevant output. Report failures, skipped tests
 
 ## 14. CI/CD and operational diagnostics
 
-The local MVP has four GitHub Actions component jobs. The [reviewed PR #8 run](https://github.com/MorriganDM/enterprise-integration-gateway/actions/runs/51996306940) passed Windows WCF build and money checks, Gateway Release build and unit tests, real SQL Server integration tests, and Angular production build and tests. The component plan and quality guidance are recorded below.
+The local MVP has four GitHub Actions component jobs. The [reviewed PR #8 run](https://github.com/MorriganDM/enterprise-integration-gateway/actions/runs/51996306940) and the [published EIG-012 baseline run](https://github.com/MorriganDM/enterprise-integration-gateway/actions/runs/52261871971) passed Windows WCF build and money checks, Gateway Release build and unit tests, real SQL Server integration tests, and Angular production build and tests. The component plan and quality guidance are recorded below.
 
 1. Modern gateway: supported Linux (or verified alternate runner), install .NET 10 SDK, restore/build Release and execute unit tests.
 2. SQL integration: start a disposable SQL Server instance on a compatible runner, initialize scripts, wait for readiness, run integration tests and clean up.

@@ -3,7 +3,12 @@
 param(
     [string] $RunId,
 
-    [switch] $Demo
+    [switch] $Demo,
+
+    [ValidateRange(1024, 65535)]
+    [int] $SqlPort = 14333,
+
+    [string] $EnvironmentFile
 )
 
 Set-StrictMode -Version Latest
@@ -34,7 +39,9 @@ $databaseName = 'EIG_Test_' + $RunId
 $provisionerLogin = 'EIG_TestProvisioner_' + $RunId
 $runtimeLogin = 'EIG_TestRuntime_' + $RunId
 $secretRoot = Join-Path $env:LOCALAPPDATA 'EIG\SqlServer\tests'
-$environmentFile = Join-Path $env:LOCALAPPDATA 'EIG\SqlServer\eig-sql-dev\compose.env'
+if (!$EnvironmentFile) {
+    $EnvironmentFile = Join-Path $env:LOCALAPPDATA 'EIG\SqlServer\eig-sql-dev\compose.env'
+}
 $provisionerCredentialPath = Join-Path $secretRoot ($databaseName + '.provisioner.xml')
 $runtimeCredentialPath = Join-Path $secretRoot ($databaseName + '.runtime.xml')
 
@@ -89,7 +96,7 @@ function New-SqlLiteral([string] $value) {
 
 function New-LocalSqlConnectionString([string] $catalog, [string] $login, [string] $password) {
     $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
-    $builder['Data Source'] = 'tcp:127.0.0.1,14333'
+    $builder['Data Source'] = "tcp:127.0.0.1,$SqlPort"
     $builder['Initial Catalog'] = $catalog
     $builder['Integrated Security'] = $false
     $builder['User ID'] = $login

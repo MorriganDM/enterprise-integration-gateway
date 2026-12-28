@@ -3,7 +3,10 @@
 param(
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^EIG_Test_[A-Za-z0-9_]{1,32}$')]
-    [string] $DatabaseName
+    [string] $DatabaseName,
+
+    [ValidateRange(1024, 65535)]
+    [int] $SqlPort = 14333
 )
 
 Set-StrictMode -Version Latest
@@ -20,7 +23,7 @@ if ($credential -isnot [pscredential] -or $credential.UserName -cne $login) {
 }
 
 $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
-$builder['Data Source'] = 'tcp:127.0.0.1,14333'
+$builder['Data Source'] = "tcp:127.0.0.1,$SqlPort"
 $builder['Initial Catalog'] = $DatabaseName
 $builder['Encrypt'] = $true
 $builder['TrustServerCertificate'] = $false
@@ -61,7 +64,7 @@ try {
     $command.Parameters.Add('@Login', [System.Data.SqlDbType]::NVarChar, 128).Value = $login
     [void] $command.ExecuteNonQuery()
 
-    Write-Host "Target: $DatabaseName on tcp:127.0.0.1,14333"
+    Write-Host "Target: $DatabaseName on tcp:127.0.0.1,$SqlPort"
     Write-Host 'This deletes all imported orders and order items.'
     if ((Read-Host "Type RESET $DatabaseName to continue") -cne "RESET $DatabaseName") {
         Write-Output 'Reset cancelled. No data was deleted.'

@@ -9,7 +9,10 @@ param(
     [uri] $LegacyEndpoint,
 
     [ValidateRange(1024, 65535)]
-    [int] $Port = 5070
+    [int] $Port = 5070,
+
+    [ValidateRange(1024, 65535)]
+    [int] $SqlPort = 14333
 )
 
 Set-StrictMode -Version Latest
@@ -39,7 +42,7 @@ if ($credential -isnot [pscredential] -or $credential.UserName -cne "EIG_TestRun
 }
 
 $builder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new()
-$builder['Data Source'] = 'tcp:127.0.0.1,14333'
+$builder['Data Source'] = "tcp:127.0.0.1,$SqlPort"
 $builder['Initial Catalog'] = $database
 $builder['User ID'] = $credential.UserName
 $builder['Password'] = $credential.GetNetworkCredential().Password
@@ -55,7 +58,7 @@ try {
     $env:ConnectionStrings__GatewayDb = $builder.ConnectionString
     $env:LegacyErp__Endpoint = $LegacyEndpoint.AbsoluteUri
     $builder.Clear()
-    Write-Host "Gateway database: $database on tcp:127.0.0.1,14333"
+    Write-Host "Gateway database: $database on tcp:127.0.0.1,$SqlPort"
     & dotnet.exe $assembly --urls "http://127.0.0.1:$Port"
     if ($LASTEXITCODE -ne 0) { throw 'The local Gateway exited with an error.' }
 }
