@@ -1,26 +1,25 @@
-<header class="masthead">
-  <div class="shell"><span class="brand-symbol" aria-hidden="true">↳</span> Enterprise Integration Gateway</div>
-</header>
-<main class="shell">
+<eig-workspace-header />
+<main class="wrap">
   <h1>Orders workspace</h1>
   <section class="panel import-panel" aria-labelledby="import-heading">
-    <div>
-      <h2 id="import-heading">Import an order</h2>
-      <p class="muted">Choose a demo order or enter an external ID.</p>
+    <div class="import-copy">
+      <h2 id="import-heading">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+        Import an order
+      </h2>
+      <p class="muted">Enter an external ID.</p>
     </div>
     <div>
       <form (submit)="submit($event)">
         <label for="external-id">External order ID</label>
         <div class="form-row">
           <input id="external-id" name="externalId" [value]="externalId()" (input)="externalId.set($any($event.target).value)" [disabled]="pendingImport()" placeholder="SO-1001" spellcheck="false" autocomplete="off">
-          <button class="primary" type="submit" [disabled]="pendingImport()">{{ pendingImport() ? 'Importing…' : 'Import order' }}</button>
+          <button class="primary" type="submit" [disabled]="pendingImport()">
+            {{ pendingImport() ? 'Importing…' : 'Import order' }}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+          </button>
         </div>
       </form>
-      <div class="suggestions" role="group" aria-label="Demo order IDs">
-        @for (id of examples; track id) {
-          <button type="button" class="chip" (click)="externalId.set(id)" [disabled]="pendingImport()">{{ id }}</button>
-        }
-      </div>
       <div role="status" class="status">
         @if (pendingImport()) { <p>Importing {{ lastImport() }}…</p> }
         @if (importResult(); as result) {
@@ -40,8 +39,8 @@
   <div class="orders-grid">
     <section class="panel orders-panel" aria-labelledby="orders-heading">
       <div class="panel-heading">
-        <h2 id="orders-heading">Imported orders</h2>
-        @if (page(); as currentPage) { <span class="muted">{{ currentPage.totalCount }} total</span> }
+        <h2 id="orders-heading"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></svg>Imported orders</h2>
+        @if (page(); as currentPage) { <span class="count">{{ currentPage.totalCount }} total</span> }
       </div>
       <div role="status">
         @if (loadingList()) { <p>Loading orders…</p> }
@@ -62,6 +61,7 @@
                   <button type="button" [class.selected]="selectedId() === order.id" [attr.aria-pressed]="selectedId() === order.id" (click)="showOrder(order.id)">
                     <span><strong>{{ order.externalId }}</strong><small>{{ order.customerName }}</small></span>
                     <span class="order-amount">{{ order.totalAmount | brl }}</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
                   </button>
                 </li>
               }
@@ -76,7 +76,7 @@
       </div>
     </section>
     <section class="panel detail-panel" aria-labelledby="detail-heading">
-      <div class="panel-heading"><h2 id="detail-heading">Order detail</h2></div>
+      <div class="panel-heading"><h2 id="detail-heading"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l4 4v16H5zM14 2v5h5M9 12h6M9 16h4"/></svg>Order detail</h2></div>
       @if (loadingDetail()) { <p role="status">Loading order detail…</p> }
       @else if (detailFailure(); as problem) {
         <div class="failure" role="alert">
@@ -104,7 +104,14 @@
             }
           </tbody>
         </table>
-      } @else { <p class="empty">Select an imported order to view its items.</p> }
+      } @else {
+        <div class="empty">
+          <svg class="icon" viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M10 5h19l9 9v29H10zM28 5v11h10M17 23h14M17 30h9"/>
+          </svg>
+          <p>Select an imported order to view its items.</p>
+        </div>
+      }
     </section>
   </div>
 </main>
