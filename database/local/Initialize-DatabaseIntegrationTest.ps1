@@ -1,7 +1,9 @@
 #requires -Version 5.1
 [CmdletBinding()]
 param(
-    [string] $RunId
+    [string] $RunId,
+
+    [switch] $Demo
 )
 
 Set-StrictMode -Version Latest
@@ -178,8 +180,12 @@ CREATE USER $provisionerIdentifier FOR LOGIN $provisionerIdentifier;
 ALTER ROLE [db_owner] ADD MEMBER $provisionerIdentifier;
 CREATE USER $runtimeIdentifier FOR LOGIN $runtimeIdentifier;
 GRANT SELECT, INSERT ON SCHEMA::[dbo] TO $runtimeIdentifier;
+IF @IsDemo = 1
+    EXEC sys.sp_addextendedproperty @name = N'EIG.DemoResetTarget', @value = @DemoTarget;
 "@
     $grantDatabaseAccess.CommandTimeout = 10
+    $grantDatabaseAccess.Parameters.Add('@IsDemo', [System.Data.SqlDbType]::Bit).Value = $Demo.IsPresent
+    $grantDatabaseAccess.Parameters.Add('@DemoTarget', [System.Data.SqlDbType]::NVarChar, 128).Value = $databaseName
     [void] $grantDatabaseAccess.ExecuteNonQuery()
     $grantDatabaseAccess.Dispose()
 
