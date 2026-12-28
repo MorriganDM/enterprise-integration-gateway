@@ -1,6 +1,9 @@
 #requires -Version 5.1
 [CmdletBinding()]
-param([string] $IisExpressRoot)
+param(
+    [string] $IisExpressRoot,
+    [switch] $UntilStopped
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
@@ -132,7 +135,7 @@ try {
 
     $hostProcess = Start-Process -FilePath $iisExpress `
       -ArgumentList @(('/config:"{0}"' -f $hostConfig), '/site:WebSite1', '/systray:false') `
-      -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $env:EIG010_EVIDENCE "iis.stdout.log") -RedirectStandardError (Join-Path $env:EIG010_EVIDENCE "iis.stderr.log")
+      -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $evidenceDirectory "iis.stdout.log") -RedirectStandardError (Join-Path $evidenceDirectory "iis.stderr.log")
     $hostProcessId = $hostProcess.Id
     "Started IIS Express process object; PID $hostProcessId"
 
@@ -147,10 +150,17 @@ try {
         Start-Sleep -Milliseconds 400
     } while([DateTime]::UtcNow -lt $until)
     if(!$check -or $check.StatusCode -ne 200){throw 'WSDL readiness failed.'}
-    [pscustomobject]@{Endpoint=$endpoint;Pid=$hostProcess.Id} | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $env:EIG010_EVIDENCE 'ready.json')
+    $readyFile = Join-Path $evidenceDirectory 'ready.json'
+    $pendingReady = Join-Path $evidenceDirectory 'ready.pending'
+    [pscustomobject]@{Endpoint=$endpoint;Pid=$hostProcess.Id} | ConvertTo-Json -Compress | Set-Content -LiteralPath $pendingReady
+    if ([IO.File]::Exists($readyFile)) { [IO.File]::Replace($pendingReady, $readyFile, $null) }
+    else { [IO.File]::Move($pendingReady, $readyFile) }
     "READY $endpoint PID $($hostProcess.Id)"
     $until=[DateTime]::UtcNow.AddMinutes(55)
-    while(!$hostProcess.HasExited -and [DateTime]::UtcNow -lt $until -and !(Test-Path -LiteralPath (Join-Path $env:EIG010_EVIDENCE 'stop'))){Start-Sleep -Milliseconds 500}
+    while (!$hostProcess.HasExited -and ($UntilStopped -or [DateTime]::UtcNow -lt $until) -and
+        !(Test-Path -LiteralPath (Join-Path $evidenceDirectory 'stop'))) {
+        Start-Sleep -Milliseconds 500
+    }
 } finally {
     if($hostProcess -and !$hostProcess.HasExited){Stop-Process -InputObject $hostProcess; [void]$hostProcess.WaitForExit(8000)}
     'WCF cleanup finished.'

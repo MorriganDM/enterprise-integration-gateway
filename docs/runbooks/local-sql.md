@@ -1,5 +1,7 @@
 # Set up local SQL Server
 
+The [lifecycle scripts](local-automation.md) create a separate SQL environment for each checkout. Use this guide for the standalone SQL environment on port 14333 and its existing databases.
+
 Use Windows, Docker Desktop with its Linux x64 engine, Docker Compose, PowerShell 7 and OpenSSL 3. Git for Windows often supplies OpenSSL in its installation's usr/bin directory. SQL Server 2022 Developer is for development and testing. Verify license eligibility and authorize any trust-store changes on your own machine.
 
 The [Compose file](../../database/local/compose.yaml) pins the image digest and publishes only 127.0.0.1:14333. SQL Server forces encryption. It receives the leaf certificate and key through a read-only volume with restricted permissions. The CA private key stays on the Windows host. [SQL Server TLS documentation](https://learn.microsoft.com/en-us/sql/linux/sql-server-linux-encrypted-connections?tabs=client&view=sql-server-ver16)

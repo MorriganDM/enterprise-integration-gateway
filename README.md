@@ -17,66 +17,54 @@ The Gateway checks for a stored order before calling SOAP. It validates the upst
 
 ## Local setup
 
-**Prerequisites.** Use Windows with Visual Studio MSBuild and web application build tools, .NET Framework 4.8 targeting pack and IIS Express. Install the .NET 10 SDK selected in [global.json](global.json), Windows PowerShell 5.1 and PowerShell 7, Node 26.7.0 and npm 12.1.0. Use a current browser with JSON reviver source support for precise numbers. A fresh SQL setup also needs Docker Desktop with its Linux x64 engine, Compose and OpenSSL 3.
+Choose the Architecture Explorer for a frontend-only walkthrough, or the full demo to import fictional orders through WCF and SQL Server.
 
-**1. Prepare SQL.** For a fresh host, [configure the local CA and SQL container](docs/runbooks/local-sql.md). For an existing environment, reuse its container, trust, volumes and credentials. Create a demo once, save the run ID, and skip these scripts on subsequent starts of that database.
+### Architecture Explorer
 
-```powershell
-$run = 'Demo_' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '_' + [guid]::NewGuid().ToString('N').Substring(0, 6)
-powershell.exe -NoProfile -File .\database\local\Initialize-DatabaseIntegrationTest.ps1 -RunId $run -Demo
-if ($LASTEXITCODE -ne 0) { throw 'Demo provisioning failed.' }
-powershell.exe -NoProfile -File .\database\local\Apply-DatabaseSchema.ps1 -RunId $run
-if ($LASTEXITCODE -ne 0) { throw 'Demo schema setup failed.' }
-$run
-```
-
-**2. Start WCF.** Run from the repository root in a dedicated terminal. For a restart, reuse the Release build if the sources are unchanged.
+Use a current browser, Git, Node.js 26.7.0 and npm 12.1.0. In a Windows terminal:
 
 ```powershell
-$vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
-$msbuild = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find MSBuild\Current\Bin\MSBuild.exe | Select-Object -First 1
-if (!$msbuild) { throw 'MSBuild was not found.' }
-& $msbuild .\src\LegacyERP\LegacyERP.csproj /m /p:Configuration=Release /p:UseSharedCompilation=false /nologo
-if ($LASTEXITCODE -ne 0) { throw 'WCF build failed.' }
-$env:EIG010_EVIDENCE = Join-Path $env:TEMP ('eig-wcf-' + [guid]::NewGuid().ToString('N'))
-$env:EIG010_EVIDENCE
-powershell.exe -NoProfile -File .\tests\IntegrationTests\EndToEnd\Hold-LocalWcf.ps1
-```
-
-**3. Start the Gateway.** Use another terminal at the repository root. Supply the saved run ID and the WCF URL printed by the holder.
-
-```powershell
-dotnet build Gateway.sln -c Release
-if ($LASTEXITCODE -ne 0) { throw 'Gateway build failed.' }
-$run = Read-Host 'Demo run ID'
-$legacy = Read-Host 'WCF service URL printed by the holder'
-powershell.exe -NoProfile -File .\database\local\Start-DemoGateway.ps1 -RunId $run -LegacyEndpoint $legacy
-```
-
-The launcher uses the current-user DPAPI runtime credential with validated SQL TLS. Liveness is available at [127.0.0.1:5070/health](http://127.0.0.1:5070/health). The WCF URL normally uses port 5180, or the next available port printed by the holder. Append ?wsdl to inspect the service metadata.
-
-**4. Start Angular.** Use another terminal at the repository root. Run npm ci for a fresh dependency tree or after the lockfile changes.
-
-```powershell
-Set-Location .\src\Web
+git clone https://github.com/MorriganDM/enterprise-integration-gateway.git
+Set-Location .\enterprise-integration-gateway\src\Web
 npm.cmd ci
 if ($LASTEXITCODE -ne 0) { throw 'Frontend restore failed.' }
 npm.cmd start
 ```
 
-Open [Orders](http://127.0.0.1:4200/) or [Architecture Explorer](http://127.0.0.1:4200/architecture). The dev proxy sends Orders requests to 127.0.0.1:5070. See the [local demo runbook](docs/runbooks/local-mvp.md) for startup checks and shutdown.
+Open [Architecture Explorer](http://127.0.0.1:4200/architecture). It runs client-side. SQL Server, WCF and Gateway are unnecessary for the presentation. Stop the Angular dev server with Ctrl+C.
 
-## Demonstrate and reset
+### Full Integration Demo
 
-On an empty demo database, type SO-1001. The first import returns HTTP 201 with Location and a persisted order with items. Repeat the same import. HTTP 200 returns the original snapshot, with a single list entry. Use SO-1002 and SO-1003 for other fixtures, or SO-9999 for a safe not-found error and correlation ID.
+Use Windows x64, Docker Desktop with its Linux x64 engine and Compose v2, PowerShell 7.4 or later, Windows PowerShell 5.1, .NET 10, Visual Studio/MSBuild web tooling, the .NET Framework 4.8 Targeting Pack, IIS Express, and the Node/npm versions above. See the [prerequisite installation and troubleshooting guide](docs/runbooks/local-automation.md#prerequisites) for workloads and system requirements.
 
-To reset between rehearsals, stop the Gateway and run from the repository root:
+**First setup.** Start Docker Desktop in Linux-container mode, then run:
 
 ```powershell
-powershell.exe -NoProfile -File .\database\local\Reset-DemoDatabase.ps1 -DatabaseName (Read-Host 'Exact enrolled demo database name')
+git clone https://github.com/MorriganDM/enterprise-integration-gateway.git
+Set-Location .\enterprise-integration-gateway
+pwsh -NoProfile -File .\scripts\Setup-Eig.ps1
 ```
 
-The reset requires explicit confirmation and an enrolled demo database created with -Demo. It preserves the schema, identities and permissions. [Reset safeguards and recovery](docs/runbooks/local-mvp.md#reset-between-rehearsals)
+Review and explicitly accept the SQL Server Developer license and current-user CA trust when prompted. Setup prepares isolated SQL resources, restores dependencies and compiles all three applications. It preserves existing EIG environments.
+
+**Start or restart.** From the same checkout under the same Windows account:
+
+```powershell
+pwsh -NoProfile -File .\scripts\Start-Eig.ps1
+```
+
+The script opens [Orders](http://127.0.0.1:4200/) after the local stack is ready. [Architecture Explorer](http://127.0.0.1:4200/architecture) and [Gateway health](http://127.0.0.1:5070/health) use the default loopback ports. Start prints the exact WCF endpoint. Stop an independently running frontend on port 4200, or use the [documented port options](docs/runbooks/local-automation.md#start-rehearse-and-stop).
+
+**Demonstrate.** On an empty demo, import SO-1001 and check HTTP 201 with Location. Repeat to see HTTP 200 and the original persisted snapshot. SO-1002 and SO-1003 are additional fixtures. SO-9999 demonstrates a safe not-found response with a correlation ID.
+
+**Stop or reset.** Stop the session, then reset only if you want an empty database for another rehearsal.
+
+```powershell
+pwsh -NoProfile -File .\scripts\Stop-Eig.ps1
+pwsh -NoProfile -File .\scripts\Reset-Eig.ps1
+```
+
+Reset identifies the configured demo, displays the target and requires its exact confirmation. It retains the schema, identities and permissions. Start again for another rehearsal. See the [automation runbook](docs/runbooks/local-automation.md), [manual startup and reset](docs/runbooks/local-mvp.md) and the [standalone SQL environment](docs/runbooks/local-sql.md).
 
 ## Engineering workflow and verification
 
@@ -94,7 +82,7 @@ try {
 } finally { Pop-Location }
 ```
 
-Build the WCF project first for its checks. [SQL integration tests](database/README.md#sql-integration-tests) use a separate test database. [GitHub Actions](.github/workflows/ci.yml) runs Windows WCF, Gateway, SQL and Angular jobs on pull requests. [Latest pre-extension CI](https://github.com/MorriganDM/enterprise-integration-gateway/actions/runs/52003459324)
+Build the WCF project first for its checks. [SQL integration tests](database/README.md#sql-integration-tests) use a separate test database. [GitHub Actions](.github/workflows/ci.yml) runs Windows WCF, Gateway, SQL and Angular jobs on pull requests. See the [latest published baseline run](https://github.com/MorriganDM/enterprise-integration-gateway/actions/runs/52261871971) and the [automation verification record](docs/reviews/eig-013-local-automation.md).
 
 ## Limitations and next steps
 

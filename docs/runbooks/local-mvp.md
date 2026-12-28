@@ -1,10 +1,59 @@
 # Run the local EIG demo
 
-Follow the [local setup](../../README.md#local-setup) for prerequisites, builds and terminal commands. Everything uses fictional orders and loopback. The [SQL setup guide](local-sql.md) covers first-time CA, TLS and container configuration and restarting an existing environment.
+Use the [automation runbook](local-automation.md) for the setup, start, stop and reset scripts. The commands here are the manual alternative for individual components and earlier environments. Everything uses fictional orders and loopback. The [SQL setup guide](local-sql.md) covers first-time CA, TLS and container configuration and restarting an existing environment.
 
 ## Prepare SQL Server
 
-The [README](../../README.md#local-setup) creates a reusable database with Initialize-DatabaseIntegrationTest.ps1 -Demo, then applies the versioned schema once. Save the run ID and the database name printed by provisioning. Reuse both on restart. The Gateway uses only that run's restricted runtime identity. Keep schema provisioning and SQL integration tests separate from the live demo. [Database guide](../../database/README.md)
+The manual setup creates a reusable database with Initialize-DatabaseIntegrationTest.ps1 -Demo, then applies the versioned schema once. Save the run ID and the database name printed by provisioning. Reuse both on restart. The Gateway uses only that run's restricted runtime identity. Keep schema provisioning and SQL integration tests separate from the live demo. [Database guide](../../database/README.md)
+
+### Manual setup commands
+
+**1. Prepare SQL.** For a fresh host, [configure the local CA and SQL container](local-sql.md). For an existing environment, reuse its container, trust, volumes and credentials. Create a demo once, save the run ID, and skip these scripts on subsequent starts of that database.
+
+```powershell
+$run = 'Demo_' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '_' + [guid]::NewGuid().ToString('N').Substring(0, 6)
+powershell.exe -NoProfile -File .\database\local\Initialize-DatabaseIntegrationTest.ps1 -RunId $run -Demo
+if ($LASTEXITCODE -ne 0) { throw 'Demo provisioning failed.' }
+powershell.exe -NoProfile -File .\database\local\Apply-DatabaseSchema.ps1 -RunId $run
+if ($LASTEXITCODE -ne 0) { throw 'Demo schema setup failed.' }
+$run
+```
+
+**2. Start WCF.** Run from the repository root in a dedicated terminal. For a restart, reuse the Release build if the sources are unchanged.
+
+```powershell
+$vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
+$msbuild = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find MSBuild\Current\Bin\MSBuild.exe | Select-Object -First 1
+if (!$msbuild) { throw 'MSBuild was not found.' }
+& $msbuild .\src\LegacyERP\LegacyERP.csproj /m /p:Configuration=Release /p:UseSharedCompilation=false /nologo
+if ($LASTEXITCODE -ne 0) { throw 'WCF build failed.' }
+$env:EIG010_EVIDENCE = Join-Path $env:TEMP ('eig-wcf-' + [guid]::NewGuid().ToString('N'))
+$env:EIG010_EVIDENCE
+powershell.exe -NoProfile -File .\tests\IntegrationTests\EndToEnd\Hold-LocalWcf.ps1
+```
+
+**3. Start the Gateway.** Use another terminal at the repository root. Supply the saved run ID and the WCF URL printed by the holder.
+
+```powershell
+dotnet build Gateway.sln -c Release
+if ($LASTEXITCODE -ne 0) { throw 'Gateway build failed.' }
+$run = Read-Host 'Demo run ID'
+$legacy = Read-Host 'WCF service URL printed by the holder'
+powershell.exe -NoProfile -File .\database\local\Start-DemoGateway.ps1 -RunId $run -LegacyEndpoint $legacy
+```
+
+The launcher uses the current-user DPAPI runtime credential with validated SQL TLS. Liveness is available at [127.0.0.1:5070/health](http://127.0.0.1:5070/health). The WCF URL normally uses port 5180, or the next available port printed by the holder. Append ?wsdl to inspect the service metadata.
+
+**4. Start Angular.** Use another terminal at the repository root. Run npm ci for a fresh dependency tree or after the lockfile changes.
+
+```powershell
+Set-Location .\src\Web
+npm.cmd ci
+if ($LASTEXITCODE -ne 0) { throw 'Frontend restore failed.' }
+npm.cmd start
+```
+
+Open [Orders](http://127.0.0.1:4200/) or [Architecture Explorer](http://127.0.0.1:4200/architecture). The dev proxy sends Orders requests to 127.0.0.1:5070. See the [shutdown instructions](#run-the-components) for startup checks and shutdown.
 
 ## Reset between rehearsals
 
@@ -20,7 +69,7 @@ The transaction deletes order items before orders and verifies both tables are e
 
 ## Run the components
 
-1. Start the WCF holder following the [README](../../README.md#local-setup). It uses the installed IIS Express template with a session-local config and prints READY with the chosen endpoint. Append ?wsdl to check metadata. Use -IisExpressRoot for a custom IIS Express installation. The holder has a 55-minute maximum lifetime.
+1. Start the WCF holder following the [manual setup commands](#manual-setup-commands). It uses the installed IIS Express template with a session-local config and prints READY with the chosen endpoint. Append ?wsdl to check metadata. Use -IisExpressRoot for a custom IIS Express installation. The holder defaults to a 55-minute maximum lifetime. The orchestrated demo uses -UntilStopped.
 2. In another terminal, use the saved run ID and WCF URL with [Start-DemoGateway.ps1](../../database/local/Start-DemoGateway.ps1). It uses the runtime DPAPI credential, certificate-validated SQL and a process-scoped connection string. The default port is 5070. Request /health for process liveness and /api/orders?page=1&pageSize=20 for a read-only SQL check. If selecting a different port, also point the local Angular proxy to that port.
 3. Start Angular from src/Web using the lockfile. Open http://127.0.0.1:4200/ for Orders and http://127.0.0.1:4200/architecture for the Explorer. The Explorer can be used while the backend is stopped.
 

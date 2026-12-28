@@ -2,7 +2,10 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [string] $RunId
+    [string] $RunId,
+
+    [ValidateRange(1024, 65535)]
+    [int] $SqlPort = 14333
 )
 
 Set-StrictMode -Version Latest
@@ -27,7 +30,7 @@ if (-not (Test-Path -LiteralPath $credentialPath -PathType Leaf)) {
 
 $credential = Import-Clixml -LiteralPath $credentialPath
 $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
-$builder['Data Source'] = 'tcp:127.0.0.1,14333'
+$builder['Data Source'] = "tcp:127.0.0.1,$SqlPort"
 $builder['Initial Catalog'] = $databaseName
 $builder['Integrated Security'] = $false
 $builder['User ID'] = $credential.UserName
